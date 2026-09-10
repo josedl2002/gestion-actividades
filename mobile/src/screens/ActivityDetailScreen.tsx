@@ -36,6 +36,7 @@ export default function ActivityDetailScreen() {
   const [imgDesc, setImgDesc] = useState('');
   const [showWorkerModal, setShowWorkerModal] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const { data: actividad, isLoading, refetch } = useQuery({
     queryKey: ['actividad', activityId],
@@ -92,19 +93,35 @@ export default function ActivityDetailScreen() {
   });
 
   const uploadMutation = useMutation({
-    mutationFn: async (descripcion?: string) => {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.8,
-      });
-      if (result.canceled) return null;
-      return imagenesApi.upload(activityId, descripcion);
-    },
+    mutationFn: ({ uri, descripcion }: { uri: string; descripcion?: string }) =>
+      imagenesApi.uploadWithFormData(activityId, uri, descripcion),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
       setImgDesc('');
+      setUploadError(null);
+    },
+    onError: (error: any) => {
+      console.error('[UPLOAD] Error:', error);
+      const msg = error?.response?.data?.message || error?.message || 'Error al subir imagen';
+      setUploadError(Array.isArray(msg) ? msg[0] : msg);
     },
   });
+
+  const handlePickImage = async () => {
+    setUploadError(null);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+      });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      uploadMutation.mutate({ uri: asset.uri, descripcion: imgDesc || undefined });
+    } catch (e: any) {
+      console.error('[IMAGE PICKER] Error:', e);
+      setUploadError(e?.message || 'Error al abrir selector de imágenes');
+    }
+  };
 
   const removeImgMutation = useMutation({
     mutationFn: (id: number) => imagenesApi.remove(id),
@@ -272,7 +289,7 @@ export default function ActivityDetailScreen() {
     <View style={styles.tabContent}>
       <TouchableOpacity
         style={[styles.uploadBtn, uploadMutation.isPending && styles.uploadBtnDisabled]}
-        onPress={() => uploadMutation.mutate(imgDesc)}
+        onPress={handlePickImage}
         disabled={uploadMutation.isPending}
       >
         {uploadMutation.isPending ? (
@@ -281,6 +298,13 @@ export default function ActivityDetailScreen() {
           <Text style={styles.uploadBtnText}>📷 Tomar/Subir Foto</Text>
         )}
       </TouchableOpacity>
+      {uploadError ? (
+        <View style={{ backgroundColor: '#FFEBEE', borderRadius: 8, padding: 12, marginTop: 8, marginBottom: 8 }}>
+          <Text style={{ color: '#D32F2F', fontSize: 13, fontWeight: '500' }}>
+            {uploadError}
+          </Text>
+        </View>
+      ) : null}
       <FlatList
         data={actividad.imagenes || []}
         numColumns={2}
