@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useActividadDetail } from '../hooks/useActividades';
 import { useUsuarios } from '../hooks/useUsuarios';
 import { useImageUpload } from '../hooks/useImageUpload';
@@ -20,13 +20,17 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
   const activityId = route?.params?.id || 0;
   const { actividad, isLoading, addResult, isAddingResult, assignWorker, removeWorker } = useActividadDetail(activityId);
   const { users: allTrabajadores } = useUsuarios({ rol: 'TRABAJADOR' });
-  const { upload, isUploading, remove: removeImg } = useImageUpload(activityId);
+  const { upload, isUploading, uploadError, remove: removeImg } = useImageUpload(activityId);
 
   const [activeTab, setActiveTab] = useState<typeof TABS[number]>('Resumen');
   const [newResult, setNewResult] = useState('');
   const [newObservacion, setNewObservacion] = useState('');
   const [showWorkerModal, setShowWorkerModal] = useState(false);
   const [imgDesc, setImgDesc] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedPreview, setSelectedPreview] = useState<string | null>(null);
+  const [uploadErrorLocal, setUploadErrorLocal] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (isLoading || !actividad) {
     return <div style={{ textAlign: 'center', padding: 40, color: COLORS.textSecondary }}>Cargando...</div>;
@@ -43,9 +47,52 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
     setNewObservacion('');
   };
 
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setUploadErrorLocal('Tipo de archivo no permitido. Solo se aceptan: JPG, PNG, GIF, WEBP');
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadErrorLocal('El archivo excede el tamaño máximo de 10MB');
+      return;
+    }
+
+    setSelectedFile(file);
+    setSelectedPreview(URL.createObjectURL(file));
+    setUploadErrorLocal(null);
+  };
+
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
+
   const handleUpload = async () => {
-    await upload(imgDesc || undefined);
-    setImgDesc('');
+    if (!selectedFile) return;
+
+    setUploadErrorLocal(null);
+    try {
+      const blobUrl = selectedPreview || URL.createObjectURL(selectedFile);
+      await upload(blobUrl, imgDesc || undefined);
+      setSelectedFile(null);
+      setSelectedPreview(null);
+      setImgDesc('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Error al subir imagen';
+      setUploadErrorLocal(Array.isArray(msg) ? msg[0] : msg);
+    }
+  };
+
+  const handleClearFile = () => {
+    setSelectedFile(null);
+    setSelectedPreview(null);
+    setUploadErrorLocal(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   return (
@@ -257,16 +304,31 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
 
         {activeTab === 'Evidencia' && (
           <div style={{ maxWidth: 800 }}>
-            <div style={{ marginBottom: 16 }}>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
+              onChange={handleFileSelect}
+              style={{ display: 'none' }}
+            />
+
+            <div style={{
+              background: '#fff',
+              borderRadius: 8,
+              padding: 16,
+              marginBottom: 16,
+              border: `1px solid ${COLORS.border}`,
+            }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                 <input
                   placeholder="Descripción (opcional)"
                   value={imgDesc}
                   onChange={(e) => setImgDesc(e.target.value)}
                   style={{ ...webForm.input, flex: 1 }}
+                  disabled={isUploading}
                 />
                 <button
-                  onClick={handleUpload}
+                  onClick={handleUploadClick}
                   disabled={isUploading}
                   style={{
                     ...webButton.primary,
@@ -274,9 +336,79 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                     opacity: isUploading ? 0.6 : 1,
                   }}
                 >
-                  {isUploading ? 'Subiendo...' : '📷 Subir Foto'}
+                  📷 Seleccionar Foto
                 </button>
               </div>
+
+              {selectedFile && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: 12,
+                  background: '#F5F5F5',
+                  borderRadius: 8,
+                  marginBottom: 8,
+                }}>
+                  {selectedPreview && (
+                    <img
+                      src={selectedPreview}
+                      alt="Preview"
+                      style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 6 }}
+                    />
+                  )}
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.text }}>
+                      {selectedFile.name}
+                    </div>
+                    <div style={{ fontSize: 11, color: COLORS.textSecondary }}>
+                      {(selectedFile.size / 1024).toFixed(1)} KB
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleClearFile}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: COLORS.textSecondary,
+                      fontSize: 18,
+                      cursor: 'pointer',
+                      padding: '4px 8px',
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
+              {selectedFile && (
+                <button
+                  onClick={handleUpload}
+                  disabled={isUploading}
+                  style={{
+                    ...webButton.primary,
+                    width: '100%',
+                    opacity: isUploading ? 0.6 : 1,
+                    cursor: isUploading ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {isUploading ? 'Subiendo...' : 'Subir Imagen'}
+                </button>
+              )}
+
+              {(uploadErrorLocal || uploadError) && (
+                <div style={{
+                  background: COLORS.errorLight,
+                  border: `1px solid ${COLORS.errorBorder}`,
+                  borderRadius: 8,
+                  padding: 12,
+                  marginTop: 8,
+                  color: '#C62828',
+                  fontSize: 13,
+                }}>
+                  {uploadErrorLocal || (uploadError as any)?.message || 'Error al subir imagen'}
+                </div>
+              )}
             </div>
             <div style={{
               display: 'grid',

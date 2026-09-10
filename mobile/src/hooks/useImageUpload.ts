@@ -5,7 +5,8 @@ export function useImageUpload(actividadId: number) {
   const queryClient = useQueryClient();
 
   const uploadMutation = useMutation({
-    mutationFn: (descripcion?: string) => imagenesApi.upload(actividadId, descripcion),
+    mutationFn: ({ uri, descripcion }: { uri: string; descripcion?: string }) =>
+      imagenesApi.uploadWithFormData(actividadId, uri, descripcion),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['actividad', actividadId] });
     },
@@ -18,12 +19,14 @@ export function useImageUpload(actividadId: number) {
     },
   });
 
-  const upload = (descripcion?: string) => uploadMutation.mutateAsync(descripcion);
+  const upload = (uri: string, descripcion?: string) =>
+    uploadMutation.mutateAsync({ uri, descripcion });
   const remove = (imagenId: number) => removeMutation.mutateAsync(imagenId);
 
   return {
     upload,
     isUploading: uploadMutation.isPending,
+    uploadError: uploadMutation.error,
     remove,
     isRemoving: removeMutation.isPending,
     error: uploadMutation.error || removeMutation.error,
