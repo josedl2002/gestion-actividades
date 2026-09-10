@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { Platform } from 'react-native';
+import { storage } from '../lib/storage';
 
 function getBaseUrl() {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -9,32 +10,6 @@ function getBaseUrl() {
 }
 
 const API_BASE = getBaseUrl();
-
-const storage = {
-  getItem: async (key: string): Promise<string | null> => {
-    if (Platform.OS === 'web') {
-      return localStorage.getItem(key);
-    }
-    const SecureStore = require('expo-secure-store');
-    return SecureStore.getItemAsync(key);
-  },
-  setItem: async (key: string, value: string): Promise<void> => {
-    if (Platform.OS === 'web') {
-      localStorage.setItem(key, value);
-      return;
-    }
-    const SecureStore = require('expo-secure-store');
-    return SecureStore.setItemAsync(key, value);
-  },
-  deleteItem: async (key: string): Promise<void> => {
-    if (Platform.OS === 'web') {
-      localStorage.removeItem(key);
-      return;
-    }
-    const SecureStore = require('expo-secure-store');
-    return SecureStore.deleteItemAsync(key);
-  },
-};
 
 export const api = axios.create({
   baseURL: API_BASE,
@@ -46,17 +21,12 @@ api.interceptors.request.use(async (config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-  console.log(`[API] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`, config.data || '');
   return config;
 });
 
 api.interceptors.response.use(
-  (response) => {
-    console.log(`[API] ${response.config.method?.toUpperCase()} ${response.config.url} → ${response.status}`);
-    return response;
-  },
+  (response) => response,
   async (error) => {
-    console.error(`[API] ${error.config?.method?.toUpperCase()} ${error.config?.url} → ERROR`, error.code, error.message, error.response?.data);
     if (error.response?.status === 401) {
       await storage.deleteItem('token');
       await storage.deleteItem('user');

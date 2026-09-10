@@ -39,11 +39,11 @@ export default function UsersAdminScreen() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: () => {
-      if (!editingUser) return Promise.resolve();
+    mutationFn: async () => {
+      if (!editingUser) return;
       const data: any = { nombre, apellido, email, rol };
       if (password) data.password = password;
-      return usuariosApi.update(editingUser.id, data);
+      await usuariosApi.update(editingUser.id, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['usuarios'] });

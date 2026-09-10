@@ -1,33 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { Platform } from 'react-native';
 import { authApi } from '../api/auth';
+import { storage } from '../lib/storage';
 import type { User } from '../types';
-
-const storage = {
-  getItem: async (key: string): Promise<string | null> => {
-    if (Platform.OS === 'web') {
-      return localStorage.getItem(key);
-    }
-    const SecureStore = require('expo-secure-store');
-    return SecureStore.getItemAsync(key);
-  },
-  setItem: async (key: string, value: string): Promise<void> => {
-    if (Platform.OS === 'web') {
-      localStorage.setItem(key, value);
-      return;
-    }
-    const SecureStore = require('expo-secure-store');
-    return SecureStore.setItemAsync(key, value);
-  },
-  deleteItem: async (key: string): Promise<void> => {
-    if (Platform.OS === 'web') {
-      localStorage.removeItem(key);
-      return;
-    }
-    const SecureStore = require('expo-secure-store');
-    return SecureStore.deleteItemAsync(key);
-  },
-};
 
 interface AuthContextType {
   user: User | null;
@@ -60,7 +34,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(JSON.parse(storedUser));
         }
       } catch {
-        // ignore storage errors on first load
       } finally {
         setIsLoading(false);
       }
