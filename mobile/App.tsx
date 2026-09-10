@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
+import { useSocket } from './src/hooks/useSocket';
 
 if (Platform.OS === 'web') {
   try {
@@ -15,17 +16,24 @@ if (Platform.OS === 'web') {
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, staleTime: 30000 },
+    queries: { retry: 1, staleTime: 5000 },
   },
 });
+
+function SocketProvider({ children }: { children: React.ReactNode }) {
+  useSocket();
+  return <>{children}</>;
+}
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <AppNavigator />
-          <StatusBar style="light" />
+          <SocketProvider>
+            <AppNavigator />
+            <StatusBar style="light" />
+          </SocketProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

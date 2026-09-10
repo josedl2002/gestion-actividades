@@ -6,6 +6,7 @@ import LoginScreen from '../screens/LoginScreen';
 import BoardScreen from '../screens/BoardScreen';
 import ActivityDetailScreen from '../screens/ActivityDetailScreen';
 import CreateActivityScreen from '../screens/CreateActivityScreen';
+import EditActivityScreen from '../screens/EditActivityScreen';
 import UsersAdminScreen from '../screens/UsersAdminScreen';
 import { webLayout } from '../lib/webStyles';
 
@@ -26,23 +27,37 @@ function MainLayout() {
     setScreenParams(params);
   }, []);
 
-  const BoardScreenAny = BoardScreen as any;
-  const ActivityDetailScreenAny = ActivityDetailScreen as any;
-  const CreateActivityScreenAny = CreateActivityScreen as any;
-  const UsersAdminScreenAny = UsersAdminScreen as any;
-
   const renderScreen = () => {
+    const BoardAny = BoardScreen as any;
+    const DetailAny = ActivityDetailScreen as any;
+    const CreateAny = CreateActivityScreen as any;
+    const EditAny = EditActivityScreen as any;
+    const UsersAny = UsersAdminScreen as any;
+
     switch (currentScreen) {
       case 'Board':
-        return <BoardScreenAny onNavigate={handleNavigate} />;
+        return <BoardAny onNavigate={handleNavigate} />;
       case 'Users':
-        return user?.rol === 'ADMINISTRADOR' ? <UsersAdminScreenAny /> : null;
+        return user?.rol === 'ADMINISTRADOR' ? <UsersAny onNavigate={handleNavigate} /> : null;
       case 'ActivityDetail':
-        return <ActivityDetailScreenAny route={{ params: screenParams }} onNavigate={handleNavigate} />;
+        return <DetailAny route={{ params: screenParams }} onNavigate={handleNavigate} />;
       case 'CreateActivity':
-        return <CreateActivityScreenAny onNavigate={handleNavigate} />;
+        return <CreateAny onNavigate={handleNavigate} />;
+      case 'EditActivity':
+        return <EditAny route={{ params: screenParams }} onNavigate={handleNavigate} />;
       default:
-        return <BoardScreenAny onNavigate={handleNavigate} />;
+        return <BoardAny onNavigate={handleNavigate} />;
+    }
+  };
+
+  const getScreenTitle = () => {
+    switch (currentScreen) {
+      case 'Board': return 'Gestión de Actividades';
+      case 'Users': return 'Administración de Usuarios';
+      case 'ActivityDetail': return 'Detalle de Actividad';
+      case 'CreateActivity': return 'Nueva Actividad';
+      case 'EditActivity': return 'Editar Actividad';
+      default: return 'Gestión de Actividades';
     }
   };
 
@@ -72,10 +87,7 @@ function MainLayout() {
             ←
           </button>
           <span style={{ fontSize: 16, fontWeight: 600 }}>
-            {currentScreen === 'Board' && 'Gestión de Actividades'}
-            {currentScreen === 'Users' && 'Administración de Usuarios'}
-            {currentScreen === 'ActivityDetail' && 'Detalle de Actividad'}
-            {currentScreen === 'CreateActivity' && 'Nueva Actividad'}
+            {getScreenTitle()}
           </span>
           <div style={{ flex: 1 }} />
           <span style={{ fontSize: 13, opacity: 0.8 }}>

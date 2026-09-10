@@ -11,3 +11,15 @@ export class CreateResultadoDto {
   @IsString()
   observacion?: string;
 }
+
+export class UpdateResultadoDto {
+  @ApiPropertyOptional({ example: 'Resultado actualizado' })
+  @IsOptional()
+  @IsString()
+  resultado?: string;
+
+  @ApiPropertyOptional({ example: 'Observación actualizada' })
+  @IsOptional()
+  @IsString()
+  observacion?: string;
+}

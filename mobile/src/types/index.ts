@@ -61,6 +61,26 @@ export interface Imagen {
   created_at: string;
 }
 
+export interface HistorialEntry {
+  id: number;
+  actividad_id: number;
+  usuario_id: number;
+  usuario_nombre: string;
+  estado_anterior: string;
+  estado_nuevo: string;
+  motivo: string | null;
+  created_at: string;
+}
+
+export interface Comentario {
+  id: number;
+  actividad_id: number;
+  usuario_id: number;
+  usuario_nombre: string;
+  contenido: string;
+  created_at: string;
+}
+
 export interface LoginResponse {
   access_token: string;
   user: User;

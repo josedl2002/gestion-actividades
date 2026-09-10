@@ -19,10 +19,19 @@ import { actividadesApi } from '../api/actividades';
 import { resultadosApi } from '../api/resultados';
 import { imagenesApi } from '../api/imagenes';
 import { usuariosApi } from '../api/usuarios';
+import { historialApi, HistorialEntry } from '../api/historial';
+import { comentariosApi, Comentario } from '../api/comentarios';
 import { useAuth } from '../context/AuthContext';
-import type { ActividadDetail, User } from '../types';
+import type { ActividadDetail, Resultado, EstadoActividad } from '../types';
 
-const TABS = ['Resumen', 'Personas', 'Resultados', 'Evidencia'] as const;
+const TABS = ['Resumen', 'Personas', 'Resultados', 'Evidencia', 'Historial', 'Comentarios'] as const;
+
+const ESTADO_CONFIG: Record<string, { label: string; color: string }> = {
+  PENDIENTE: { label: 'Pendiente', color: '#FF9800' },
+  EN_PROCESO: { label: 'En Proceso', color: '#2196F3' },
+  COMPLETADA: { label: 'Completada', color: '#4CAF50' },
+  CANCELADA: { label: 'Cancelada', color: '#F44336' },
+};
 
 export default function ActivityDetailScreen() {
   const route = useRoute<any>();
@@ -33,14 +42,32 @@ export default function ActivityDetailScreen() {
   const [activeTab, setActiveTab] = useState<typeof TABS[number]>('Resumen');
   const [newResult, setNewResult] = useState('');
   const [newObservacion, setNewObservacion] = useState('');
+  const [editingResult, setEditingResult] = useState<Resultado | null>(null);
+  const [editResultText, setEditResultText] = useState('');
+  const [editResultObs, setEditResultObs] = useState('');
   const [imgDesc, setImgDesc] = useState('');
   const [showWorkerModal, setShowWorkerModal] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [newComment, setNewComment] = useState('');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [selectedWorkers, setSelectedWorkers] = useState<Set<number>>(new Set());
 
   const { data: actividad, isLoading, refetch } = useQuery({
     queryKey: ['actividad', activityId],
     queryFn: () => actividadesApi.getOne(activityId).then((r) => r.data),
+  });
+
+  const { data: historial = [], isLoading: loadingHistorial } = useQuery({
+    queryKey: ['historial', activityId],
+    queryFn: () => historialApi.list(activityId).then((r) => r.data),
+    enabled: activeTab === 'Historial',
+  });
+
+  const { data: comentarios = [], isLoading: loadingComentarios } = useQuery({
+    queryKey: ['comentarios', activityId],
+    queryFn: () => comentariosApi.list(activityId).then((r) => r.data),
+    enabled: activeTab === 'Comentarios',
   });
 
   const { data: allTrabajadores = [] } = useQuery({
@@ -59,21 +86,46 @@ export default function ActivityDetailScreen() {
     },
   });
 
-  const addWorkerMutation = useMutation({
-    mutationFn: (trabajadorId: number) => {
-      console.log('[ASSIGN] Sending request:', { activityId, trabajadorId });
-      return usuariosApi.trabajadores.assign(activityId, trabajadorId);
+  const updateResultMutation = useMutation({
+    mutationFn: ({ resultadoId, data }: { resultadoId: number; data: Partial<{ resultado: string; observacion: string }> }) =>
+      resultadosApi.update(activityId, resultadoId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+      setEditingResult(null);
     },
+  });
+
+  const deleteResultMutation = useMutation({
+    mutationFn: (resultadoId: number) => resultadosApi.delete(activityId, resultadoId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+    },
+  });
+
+  const addCommentMutation = useMutation({
+    mutationFn: (contenido: string) => comentariosApi.create(activityId, { contenido }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comentarios', activityId] });
+      setNewComment('');
+    },
+  });
+
+  const deleteCommentMutation = useMutation({
+    mutationFn: (comentarioId: number) => comentariosApi.delete(activityId, comentarioId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comentarios', activityId] });
+    },
+  });
+
+  const addWorkerMutation = useMutation({
+    mutationFn: (trabajadorId: number) =>
+      usuariosApi.trabajadores.assign(activityId, trabajadorId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
       setAssignError(null);
       setShowWorkerModal(false);
     },
     onError: (error: any) => {
-      console.error('[ASSIGN] Error:', error);
-      console.error('[ASSIGN] Error code:', error?.code);
-      console.error('[ASSIGN] Error response:', error?.response);
-      console.error('[ASSIGN] Error request:', error?.request);
       const msg = error?.response?.data?.message || 'Error al asignar trabajador';
       setAssignError(Array.isArray(msg) ? msg[0] : msg);
     },
@@ -85,9 +137,28 @@ export default function ActivityDetailScreen() {
       queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
       setAssignError(null);
     },
+  });
+
+  const deleteActividadMutation = useMutation({
+    mutationFn: () => actividadesApi.delete(activityId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['actividades'] });
+      queryClient.invalidateQueries({ queryKey: ['estadisticas'] });
+      navigation.goBack();
+    },
+  });
+
+  const assignBulkMutation = useMutation({
+    mutationFn: (trabajadorIds: number[]) =>
+      usuariosApi.trabajadores.assignBulk(activityId, trabajadorIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+      setAssignError(null);
+      setSelectedWorkers(new Set());
+      setShowWorkerModal(false);
+    },
     onError: (error: any) => {
-      console.error('[REMOVE] Error:', error);
-      const msg = error?.response?.data?.message || 'Error al desasignar trabajador';
+      const msg = error?.response?.data?.message || 'Error al asignar trabajadores';
       setAssignError(Array.isArray(msg) ? msg[0] : msg);
     },
   });
@@ -101,10 +172,14 @@ export default function ActivityDetailScreen() {
       setUploadError(null);
     },
     onError: (error: any) => {
-      console.error('[UPLOAD] Error:', error);
       const msg = error?.response?.data?.message || error?.message || 'Error al subir imagen';
       setUploadError(Array.isArray(msg) ? msg[0] : msg);
     },
+  });
+
+  const removeImgMutation = useMutation({
+    mutationFn: (id: number) => imagenesApi.remove(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['actividad', activityId] }),
   });
 
   const handlePickImage = async () => {
@@ -118,15 +193,9 @@ export default function ActivityDetailScreen() {
       const asset = result.assets[0];
       uploadMutation.mutate({ uri: asset.uri, descripcion: imgDesc || undefined });
     } catch (e: any) {
-      console.error('[IMAGE PICKER] Error:', e);
       setUploadError(e?.message || 'Error al abrir selector de imágenes');
     }
   };
-
-  const removeImgMutation = useMutation({
-    mutationFn: (id: number) => imagenesApi.remove(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['actividad', activityId] }),
-  });
 
   if (isLoading || !actividad) {
     return <ActivityIndicator size="large" color="#1565C0" style={{ flex: 1, justifyContent: 'center' }} />;
@@ -143,8 +212,16 @@ export default function ActivityDetailScreen() {
       <InfoRow label="Ubicación" value={actividad.ubicacion || 'Sin ubicación'} />
       <InfoRow label="Fecha inicio" value={new Date(actividad.fecha_inicio).toLocaleDateString()} />
       <InfoRow label="Fecha fin" value={actividad.fecha_fin ? new Date(actividad.fecha_fin).toLocaleDateString() : 'Sin fecha fin'} />
-      <InfoRow label="Estado" value={actividad.estado} />
+      <InfoRow label="Estado" value={ESTADO_CONFIG[actividad.estado]?.label || actividad.estado} />
       <InfoRow label="Encargado" value={`${actividad.encargado.nombre} ${actividad.encargado.apellido}`} />
+      {isEncargado && (
+        <TouchableOpacity
+          style={[styles.submitBtn, { backgroundColor: '#F44336', marginTop: 16 }]}
+          onPress={() => setShowDeleteConfirm(true)}
+        >
+          <Text style={styles.submitBtnText}>Eliminar Actividad</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 
@@ -174,9 +251,7 @@ export default function ActivityDetailScreen() {
               <TouchableOpacity
                 style={styles.removeBtnWrap}
                 onPress={() => {
-                  const ok = window.confirm(`¿Quitar a ${t.nombre} ${t.apellido} de esta actividad?`);
-                  if (ok) {
-                    setAssignError(null);
+                  if (window.confirm(`¿Quitar a ${t.nombre} ${t.apellido}?`)) {
                     removeWorkerMutation.mutate(t.id);
                   }
                 }}
@@ -192,45 +267,69 @@ export default function ActivityDetailScreen() {
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Agregar Trabajador</Text>
-                <TouchableOpacity onPress={() => setShowWorkerModal(false)}>
+                <Text style={styles.modalTitle}>Agregar Trabajadores</Text>
+                <TouchableOpacity onPress={() => { setShowWorkerModal(false); setSelectedWorkers(new Set()); }}>
                   <Text style={styles.modalClose}>✕</Text>
                 </TouchableOpacity>
               </View>
               {availableWorkers.length === 0 ? (
-                <Text style={styles.emptyText}>No hay trabajadores disponibles para asignar</Text>
+                <Text style={styles.emptyText}>No hay trabajadores disponibles</Text>
               ) : (
                 <FlatList
                   data={availableWorkers}
                   keyExtractor={(item: any) => String(item.id)}
-                  renderItem={({ item }: { item: any }) => (
-                    <TouchableOpacity
-                      style={styles.workerSelectRow}
-                      onPress={() => {
-                        setAssignError(null);
-                        addWorkerMutation.mutate(item.trabajador_id);
-                      }}
-                      disabled={addWorkerMutation.isPending}
-                    >
-                      <View style={styles.workerAvatar}>
-                        <Text style={styles.workerAvatarText}>{item.nombre[0]}{item.apellido[0]}</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.workerName}>{item.nombre} {item.apellido}</Text>
-                        <Text style={styles.workerEmail}>{item.email}</Text>
-                      </View>
-                      {addWorkerMutation.isPending && <ActivityIndicator size="small" color="#1565C0" />}
-                    </TouchableOpacity>
-                  )}
+                  renderItem={({ item }: { item: any }) => {
+                    const isSelected = selectedWorkers.has(item.trabajador_id);
+                    return (
+                      <TouchableOpacity
+                        style={[styles.workerSelectRow, isSelected && { backgroundColor: '#E3F2FD', borderColor: '#1565C0' }]}
+                        onPress={() => {
+                          setSelectedWorkers(prev => {
+                            const next = new Set(prev);
+                            if (next.has(item.trabajador_id)) {
+                              next.delete(item.trabajador_id);
+                            } else {
+                              next.add(item.trabajador_id);
+                            }
+                            return next;
+                          });
+                        }}
+                      >
+                        <View style={[styles.workerAvatar, isSelected && { backgroundColor: '#1565C0' }]}>
+                          <Text style={styles.workerAvatarText}>{item.nombre[0]}{item.apellido[0]}</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.workerName}>{item.nombre} {item.apellido}</Text>
+                          <Text style={styles.workerEmail}>{item.email}</Text>
+                        </View>
+                        <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
+                          {isSelected && <Text style={styles.checkmark}>✓</Text>}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  }}
                 />
               )}
-              {assignError ? (
+              {assignError && (
                 <View style={{ backgroundColor: '#FFEBEE', borderRadius: 8, padding: 12, marginTop: 8 }}>
-                  <Text style={{ color: '#D32F2F', fontSize: 13, fontWeight: '500' }}>
-                    {assignError}
-                  </Text>
+                  <Text style={{ color: '#D32F2F', fontSize: 13 }}>{assignError}</Text>
                 </View>
-              ) : null}
+              )}
+              {selectedWorkers.size > 0 && (
+                <TouchableOpacity
+                  style={[styles.submitBtn, { marginTop: 12 }]}
+                  onPress={() => assignBulkMutation.mutate(Array.from(selectedWorkers))}
+                  disabled={assignBulkMutation.isPending}
+                >
+                  {assignBulkMutation.isPending ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={styles.submitBtnText}>
+                      Asignar {selectedWorkers.size} {selectedWorkers.size === 1 ? 'trabajador' : 'trabajadores'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         </Modal>
@@ -240,43 +339,99 @@ export default function ActivityDetailScreen() {
 
   const renderResultados = () => (
     <View style={styles.tabContent}>
-      {(user?.rol !== 'TRABAJADOR' || actividad.trabajadores.some((t: any) => t.id === user?.id)) && (
+      <View style={styles.addForm}>
+        <TextInput
+          style={styles.input}
+          placeholder="Resultado *"
+          value={newResult}
+          onChangeText={setNewResult}
+          multiline
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Observación (opcional)"
+          value={newObservacion}
+          onChangeText={setNewObservacion}
+          multiline
+        />
+        <TouchableOpacity
+          style={[styles.submitBtn, (!newResult.trim() || resultMutation.isPending) && styles.submitBtnDisabled]}
+          onPress={() => {
+            if (!newResult.trim()) return;
+            resultMutation.mutate({ resultado: newResult, observacion: newObservacion || undefined });
+          }}
+          disabled={!newResult.trim() || resultMutation.isPending}
+        >
+          {resultMutation.isPending ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.submitBtnText}>Agregar Resultado</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {editingResult && (
         <View style={styles.addForm}>
+          <Text style={{ fontWeight: '600', marginBottom: 8 }}>Editando resultado</Text>
           <TextInput
             style={styles.input}
-            placeholder="Resultado *"
-            value={newResult}
-            onChangeText={setNewResult}
+            value={editResultText}
+            onChangeText={setEditResultText}
             multiline
           />
           <TextInput
             style={styles.input}
-            placeholder="Observación (opcional)"
-            value={newObservacion}
-            onChangeText={setNewObservacion}
+            placeholder="Observación"
+            value={editResultObs}
+            onChangeText={setEditResultObs}
             multiline
           />
-          <TouchableOpacity
-            style={[styles.submitBtn, (!newResult.trim() || resultMutation.isPending) && styles.submitBtnDisabled]}
-            onPress={() => {
-              if (!newResult.trim()) return;
-              resultMutation.mutate({ resultado: newResult, observacion: newObservacion || undefined });
-            }}
-            disabled={!newResult.trim() || resultMutation.isPending}
-          >
-            {resultMutation.isPending ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.submitBtnText}>Agregar Resultado</Text>
-            )}
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity
+              style={[styles.submitBtn, { flex: 1 }]}
+              onPress={() => {
+                if (!editResultText.trim()) return;
+                updateResultMutation.mutate({
+                  resultadoId: editingResult.id,
+                  data: { resultado: editResultText, observacion: editResultObs || undefined },
+                });
+              }}
+            >
+              <Text style={styles.submitBtnText}>Guardar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.submitBtn, { flex: 1, backgroundColor: '#9E9E9E' }]}
+              onPress={() => setEditingResult(null)}
+            >
+              <Text style={styles.submitBtnText}>Cancelar</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
+
       {actividad.resultados?.map((r: any) => (
         <View key={r.id} style={styles.resultCard}>
           <Text style={styles.resultText}>{r.resultado}</Text>
           {r.observacion && <Text style={styles.resultObs}>{r.observacion}</Text>}
-          <Text style={styles.resultMeta}>por {r.registrado_por_nombre} • {new Date(r.fecha_resultado).toLocaleString()}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={styles.resultMeta}>por {r.registrado_por_nombre} • {new Date(r.fecha_resultado).toLocaleString()}</Text>
+            {(user?.rol === 'ADMINISTRADOR' || r.registrado_por === user?.id) && (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity onPress={() => {
+                  setEditingResult(r);
+                  setEditResultText(r.resultado);
+                  setEditResultObs(r.observacion || '');
+                }}>
+                  <Text style={{ color: '#1565C0', fontSize: 12, fontWeight: '600' }}>Editar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => {
+                  if (window.confirm('¿Eliminar resultado?')) deleteResultMutation.mutate(r.id);
+                }}>
+                  <Text style={{ color: '#F44336', fontSize: 12, fontWeight: '600' }}>Eliminar</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
         </View>
       ))}
       {(!actividad.resultados || actividad.resultados.length === 0) && (
@@ -298,13 +453,11 @@ export default function ActivityDetailScreen() {
           <Text style={styles.uploadBtnText}>📷 Tomar/Subir Foto</Text>
         )}
       </TouchableOpacity>
-      {uploadError ? (
-        <View style={{ backgroundColor: '#FFEBEE', borderRadius: 8, padding: 12, marginTop: 8, marginBottom: 8 }}>
-          <Text style={{ color: '#D32F2F', fontSize: 13, fontWeight: '500' }}>
-            {uploadError}
-          </Text>
+      {uploadError && (
+        <View style={{ backgroundColor: '#FFEBEE', borderRadius: 8, padding: 12, marginBottom: 8 }}>
+          <Text style={{ color: '#D32F2F', fontSize: 13 }}>{uploadError}</Text>
         </View>
-      ) : null}
+      )}
       <FlatList
         data={actividad.imagenes || []}
         numColumns={2}
@@ -315,12 +468,9 @@ export default function ActivityDetailScreen() {
             {item.descripcion && <Text style={styles.imgDesc}>{item.descripcion}</Text>}
             <Text style={styles.imgMeta}>por {item.subido_por_nombre}</Text>
             {(user?.rol === 'ADMINISTRADOR' || item.subido_por === user?.id) && (
-              <TouchableOpacity
-                onPress={() => {
-                  const ok = window.confirm('¿Eliminar esta imagen?');
-                  if (ok) removeImgMutation.mutate(item.id);
-                }}
-              >
+              <TouchableOpacity onPress={() => {
+                if (window.confirm('¿Eliminar imagen?')) removeImgMutation.mutate(item.id);
+              }}>
                 <Text style={styles.removeBtn}>Eliminar</Text>
               </TouchableOpacity>
             )}
@@ -331,19 +481,123 @@ export default function ActivityDetailScreen() {
     </View>
   );
 
+  const renderHistorial = () => (
+    <View style={styles.tabContent}>
+      {loadingHistorial ? (
+        <ActivityIndicator size="small" color="#1565C0" />
+      ) : historial.length === 0 ? (
+        <Text style={styles.emptyText}>Sin cambios registrados</Text>
+      ) : (
+        historial.map((h: HistorialEntry) => (
+          <View key={h.id} style={styles.workerRow}>
+            <View style={styles.workerAvatar}>
+              <Text style={styles.workerAvatarText}>
+                {h.usuario_nombre.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
+              </Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.workerName}>
+                {h.usuario_nombre} cambió de{' '}
+                <Text style={{ color: ESTADO_CONFIG[h.estado_anterior]?.color }}>
+                  {ESTADO_CONFIG[h.estado_anterior]?.label || h.estado_anterior}
+                </Text>
+                {' '}a{' '}
+                <Text style={{ color: ESTADO_CONFIG[h.estado_nuevo]?.color }}>
+                  {ESTADO_CONFIG[h.estado_nuevo]?.label || h.estado_nuevo}
+                </Text>
+              </Text>
+              {h.motivo && (
+                <Text style={{ fontSize: 13, color: '#757575', fontStyle: 'italic', marginTop: 4 }}>
+                  Motivo: {h.motivo}
+                </Text>
+              )}
+              <Text style={styles.workerMeta}>{new Date(h.created_at).toLocaleString()}</Text>
+            </View>
+          </View>
+        ))
+      )}
+    </View>
+  );
+
+  const renderComentarios = () => (
+    <View style={styles.tabContent}>
+      <View style={styles.addForm}>
+        <TextInput
+          style={styles.input}
+          placeholder="Escribe un comentario..."
+          value={newComment}
+          onChangeText={setNewComment}
+          multiline
+        />
+        <TouchableOpacity
+          style={[styles.submitBtn, (!newComment.trim() || addCommentMutation.isPending) && styles.submitBtnDisabled]}
+          onPress={() => {
+            if (!newComment.trim()) return;
+            addCommentMutation.mutate(newComment);
+          }}
+          disabled={!newComment.trim() || addCommentMutation.isPending}
+        >
+          {addCommentMutation.isPending ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.submitBtnText}>Enviar Comentario</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {loadingComentarios ? (
+        <ActivityIndicator size="small" color="#1565C0" />
+      ) : comentarios.map((c: Comentario) => (
+        <View key={c.id} style={styles.resultCard}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={[styles.workerAvatar, { width: 28, height: 28, borderRadius: 14 }]}>
+                <Text style={[styles.workerAvatarText, { fontSize: 10 }]}>
+                  {c.usuario_nombre.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
+                </Text>
+              </View>
+              <View>
+                <Text style={{ fontWeight: '600', fontSize: 13 }}>{c.usuario_nombre}</Text>
+                <Text style={{ fontSize: 11, color: '#9E9E9E' }}>{new Date(c.created_at).toLocaleString()}</Text>
+              </View>
+            </View>
+            {(user?.rol === 'ADMINISTRADOR' || c.usuario_id === user?.id) && (
+              <TouchableOpacity onPress={() => {
+                if (window.confirm('¿Eliminar comentario?')) deleteCommentMutation.mutate(c.id);
+              }}>
+                <Text style={{ color: '#F44336', fontSize: 14 }}>✕</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          <Text style={{ fontSize: 14 }}>{c.contenido}</Text>
+        </View>
+      ))}
+      {comentarios.length === 0 && !loadingComentarios && (
+        <Text style={styles.emptyText}>Sin comentarios</Text>
+      )}
+    </View>
+  );
+
   return (
     <View style={styles.container}>
-      <View style={styles.tabBar}>
+      <ScrollView
+        horizontal
+        style={styles.tabBar}
+        showsHorizontalScrollIndicator={false}
+      >
         {TABS.map((tab) => (
           <TouchableOpacity
             key={tab}
             style={[styles.tab, activeTab === tab && styles.tabActive]}
             onPress={() => setActiveTab(tab)}
           >
-            <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{tab}</Text>
+            <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
+              {tab}
+              {tab === 'Comentarios' && comentarios.length > 0 ? ` (${comentarios.length})` : ''}
+            </Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
       <ScrollView
         style={{ flex: 1 }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} />}
@@ -352,7 +606,42 @@ export default function ActivityDetailScreen() {
         {activeTab === 'Personas' && renderPersonas()}
         {activeTab === 'Resultados' && renderResultados()}
         {activeTab === 'Evidencia' && renderEvidencia()}
+        {activeTab === 'Historial' && renderHistorial()}
+        {activeTab === 'Comentarios' && renderComentarios()}
       </ScrollView>
+
+      <Modal visible={showDeleteConfirm} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { margin: 20, marginTop: 'auto', marginBottom: 'auto' }]}>
+            <Text style={styles.modalTitle}>Eliminar Actividad</Text>
+            <Text style={{ fontSize: 14, color: '#757575', marginBottom: 20 }}>
+              ¿Estás seguro de eliminar esta actividad? Esta acción no se puede deshacer.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <TouchableOpacity
+                style={[styles.submitBtn, { flex: 1, backgroundColor: '#9E9E9E' }]}
+                onPress={() => setShowDeleteConfirm(false)}
+              >
+                <Text style={styles.submitBtnText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.submitBtn, { flex: 1, backgroundColor: '#F44336' }]}
+                onPress={() => {
+                  deleteActividadMutation.mutate();
+                  setShowDeleteConfirm(false);
+                }}
+                disabled={deleteActividadMutation.isPending}
+              >
+                {deleteActividadMutation.isPending ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.submitBtnText}>Eliminar</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -374,7 +663,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E0E0E0',
   },
-  tab: { flex: 1, paddingVertical: 14, alignItems: 'center' },
+  tab: { paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center' },
   tabActive: { borderBottomWidth: 3, borderBottomColor: '#1565C0' },
   tabText: { fontSize: 13, color: '#757575' },
   tabTextActive: { color: '#1565C0', fontWeight: '600' },
@@ -493,5 +782,25 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     gap: 12,
     backgroundColor: '#FAFAFA',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: '#BDBDBD',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkboxChecked: {
+    backgroundColor: '#1565C0',
+    borderColor: '#1565C0',
+  },
+  checkmark: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

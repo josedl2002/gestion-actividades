@@ -5,6 +5,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { HistorialService } from '../historial/historial.service';
+import { ActivitiesGateway } from '../events/activities.gateway';
 import { CreateActividadDto, UpdateActividadDto, UpdateEstadoDto } from './dto/actividad.dto';
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
@@ -23,14 +25,40 @@ const WORKER_TRANSITIONS: Record<string, string[]> = {
 
 @Injectable()
 export class ActividadesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private historialService: HistorialService,
+    private gateway: ActivitiesGateway,
+  ) {}
 
-  async findAll(usuarioId: number, rol: string, filters?: { estado?: string; ubicacion?: string; fecha_inicio?: string }) {
-    const where: any = {};
+  async findAll(
+    usuarioId: number,
+    rol: string,
+    filters?: {
+      estado?: string;
+      ubicacion?: string;
+      fecha_inicio?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+    },
+  ) {
+    const where: any = { activo: true };
+    const page = filters?.page || 1;
+    const limit = filters?.limit || 50;
+    const skip = (page - 1) * limit;
 
     if (filters?.estado) where.estado = filters.estado;
     if (filters?.ubicacion) where.ubicacion = { contains: filters.ubicacion, mode: 'insensitive' };
     if (filters?.fecha_inicio) where.fecha_inicio = new Date(filters.fecha_inicio);
+
+    if (filters?.search) {
+      where.OR = [
+        { titulo: { contains: filters.search, mode: 'insensitive' } },
+        { descripcion: { contains: filters.search, mode: 'insensitive' } },
+        { ubicacion: { contains: filters.search, mode: 'insensitive' } },
+      ];
+    }
 
     if (rol === 'ENCARGADO') {
       where.encargado_id = BigInt(usuarioId);
@@ -38,37 +66,48 @@ export class ActividadesService {
       where.actividad_trabajador = { some: { trabajador_id: BigInt(usuarioId) } };
     }
 
-    const actividades = await this.prisma.actividades.findMany({
-      where,
-      include: {
-        actividad_trabajador: {
-          include: {
-            trabajadores: {
-              select: { id: true, nombre: true, apellido: true, email: true },
+    const [actividades, total] = await Promise.all([
+      this.prisma.actividades.findMany({
+        where,
+        include: {
+          actividad_trabajador: {
+            include: {
+              trabajadores: {
+                select: { id: true, nombre: true, apellido: true, email: true },
+              },
             },
           },
+          usuarios: {
+            select: { id: true, nombre: true, apellido: true, email: true },
+          },
         },
-        usuarios: {
-          select: { id: true, nombre: true, apellido: true, email: true },
-        },
-      },
-      orderBy: { created_at: 'desc' },
-    });
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.actividades.count({ where }),
+    ]);
 
-    return actividades.map((a: any) => ({
-      ...a,
-      id: Number(a.id),
-      encargado_id: Number(a.encargado_id),
-      encargado: { ...a.usuarios, id: Number(a.usuarios.id) },
-      trabajadores: a.actividad_trabajador.map((at: any) => ({
-        ...at.trabajadores,
-        id: Number(at.trabajadores.id),
-        asignado_por: Number(at.asignado_por),
-        fecha_asignacion: at.fecha_asignacion,
+    return {
+      data: actividades.map((a: any) => ({
+        ...a,
+        id: Number(a.id),
+        encargado_id: Number(a.encargado_id),
+        encargado: { ...a.usuarios, id: Number(a.usuarios.id) },
+        trabajadores: a.actividad_trabajador.map((at: any) => ({
+          ...at.trabajadores,
+          id: Number(at.trabajadores.id),
+          asignado_por: Number(at.asignado_por),
+          fecha_asignacion: at.fecha_asignacion,
+        })),
+        actividad_trabajador: undefined,
+        usuarios: undefined,
       })),
-      actividad_trabajador: undefined,
-      usuarios: undefined,
-    }));
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findOne(id: number) {
@@ -149,7 +188,18 @@ export class ActividadesService {
         encargado_id: BigInt(usuarioId),
       },
     });
-    return { ...actividad, id: Number(actividad.id), encargado_id: Number(actividad.encargado_id) };
+
+    await this.historialService.create(
+      Number(actividad.id),
+      usuarioId,
+      'PENDIENTE',
+      'PENDIENTE',
+      'Actividad creada',
+    );
+
+    const result = { ...actividad, id: Number(actividad.id), encargado_id: Number(actividad.encargado_id) };
+    this.gateway.activityCreated(result);
+    return result;
   }
 
   async update(id: number, dto: UpdateActividadDto, usuarioId: number, rol: string) {
@@ -170,7 +220,10 @@ export class ActividadesService {
       where: { id: BigInt(id) },
       data,
     });
-    return { ...actividad, id: Number(actividad.id), encargado_id: Number(actividad.encargado_id) };
+
+    const result = { ...actividad, id: Number(actividad.id), encargado_id: Number(actividad.encargado_id) };
+    this.gateway.activityUpdated(result);
+    return result;
   }
 
   async updateEstado(id: number, dto: UpdateEstadoDto, usuarioId: number, rol: string) {
@@ -215,6 +268,51 @@ export class ActividadesService {
       where: { id: BigInt(id) },
       data: { estado: dto.estado },
     });
+
+    await this.historialService.create(id, usuarioId, currentEstado, dto.estado, dto.motivo);
+
+    this.gateway.activityStateChanged({
+      activityId: id,
+      estado: dto.estado,
+      usuario: existing.encargado?.nombre || 'Usuario',
+      motivo: dto.motivo,
+    });
+
     return { ...actividad, id: Number(actividad.id), encargado_id: Number(actividad.encargado_id) };
+  }
+
+  async getEstadisticas(usuarioId: number, rol: string) {
+    const where: any = { activo: true };
+    if (rol === 'ENCARGADO') where.encargado_id = BigInt(usuarioId);
+    else if (rol === 'TRABAJADOR') {
+      where.actividad_trabajador = { some: { trabajador_id: BigInt(usuarioId) } };
+    }
+
+    const [total, pendientes, enProceso, completadas, canceladas] = await Promise.all([
+      this.prisma.actividades.count({ where }),
+      this.prisma.actividades.count({ where: { ...where, estado: 'PENDIENTE' } }),
+      this.prisma.actividades.count({ where: { ...where, estado: 'EN_PROCESO' } }),
+      this.prisma.actividades.count({ where: { ...where, estado: 'COMPLETADA' } }),
+      this.prisma.actividades.count({ where: { ...where, estado: 'CANCELADA' } }),
+    ]);
+
+    return { total, pendientes, enProceso, completadas, canceladas };
+  }
+
+  async delete(id: number, usuarioId: number, rol: string) {
+    const existing = await this.findOne(id);
+
+    if (rol === 'ENCARGADO' && existing.encargado_id !== usuarioId) {
+      throw new ForbiddenException('No tienes permiso para eliminar esta actividad');
+    }
+
+    await this.prisma.actividades.update({
+      where: { id: BigInt(id) },
+      data: { activo: false },
+    });
+
+    this.gateway.activityDeleted(id);
+
+    return { message: 'Actividad eliminada' };
   }
 }

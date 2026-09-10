@@ -3,7 +3,7 @@ import { useActividades } from '../hooks/useActividades';
 import WebCard from '../components/web/WebCard';
 import WebModal from '../components/web/WebModal';
 import { COLORS, ESTADO_CONFIG, WORKER_FLOW } from '../lib/constants';
-import { webButton } from '../lib/webStyles';
+import { webButton, webForm } from '../lib/webStyles';
 import { useAuth } from '../context/AuthContext';
 import type { Actividad, EstadoActividad } from '../types';
 
@@ -20,7 +20,10 @@ interface BoardScreenProps {
 
 export default function BoardScreen({ onNavigate }: BoardScreenProps) {
   const { user } = useAuth();
-  const { actividades, isLoading, updateEstado } = useActividades();
+  const [search, setSearch] = useState('');
+  const { actividades, isLoading, updateEstado } = useActividades(
+    search ? { search } : undefined
+  );
   const [selectedActividad, setSelectedActividad] = useState<Actividad | null>(null);
   const [showEstadoModal, setShowEstadoModal] = useState(false);
 
@@ -59,6 +62,25 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
     return actividades.filter((a) => a.estado === estado).length;
   };
 
+  const isOverdue = (actividad: Actividad): boolean => {
+    if (!actividad.fecha_fin) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const fechaFin = new Date(actividad.fecha_fin);
+    fechaFin.setHours(0, 0, 0, 0);
+    return fechaFin < today && actividad.estado !== 'COMPLETADA' && actividad.estado !== 'CANCELADA';
+  };
+
+  const getDaysOverdue = (actividad: Actividad): number => {
+    if (!actividad.fecha_fin) return 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const fechaFin = new Date(actividad.fecha_fin);
+    fechaFin.setHours(0, 0, 0, 0);
+    const diff = today.getTime() - fechaFin.getTime();
+    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  };
+
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{
@@ -66,18 +88,33 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
         justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 20,
+        gap: 16,
       }}>
         <div style={{ fontSize: 20, fontWeight: 700, color: COLORS.text }}>
           Tablero de Actividades
         </div>
-        {isEncargado && (
-          <button
-            onClick={() => onNavigate?.('CreateActivity')}
-            style={webButton.primary}
-          >
-            + Nueva Actividad
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <input
+            type="text"
+            placeholder="🔍 Buscar actividades..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{
+              ...webForm.input,
+              width: 280,
+              padding: '10px 14px',
+              fontSize: 14,
+            }}
+          />
+          {isEncargado && (
+            <button
+              onClick={() => onNavigate?.('CreateActivity')}
+              style={webButton.primary}
+            >
+              + Nueva Actividad
+            </button>
+          )}
+        </div>
       </div>
 
       {isLoading ? (
@@ -155,6 +192,22 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
                   ) : (
                     colActividades.map((actividad) => (
                       <div key={actividad.id} style={{ position: 'relative' }}>
+                        {isOverdue(actividad) && (
+                          <div style={{
+                            position: 'absolute',
+                            top: -4,
+                            right: 8,
+                            background: '#F44336',
+                            color: '#fff',
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: 10,
+                            zIndex: 1,
+                          }}>
+                            ⚠️ {getDaysOverdue(actividad)} días atrasada
+                          </div>
+                        )}
                         <WebCard actividad={actividad} onClick={handleCardClick} />
                         {getAvailableStates(actividad).length > 0 && (
                           <button

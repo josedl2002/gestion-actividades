@@ -29,6 +29,9 @@ export const usuariosApi = {
     assign: (actividadId: number, trabajadorId: number) =>
       api.post(`/actividades/${actividadId}/trabajadores`, { trabajador_id: trabajadorId }),
 
+    assignBulk: (actividadId: number, trabajadorIds: number[]) =>
+      api.post(`/actividades/${actividadId}/trabajadores`, { trabajador_ids: trabajadorIds }),
+
     remove: (actividadId: number, trabajadorId: number) =>
       api.delete(`/actividades/${actividadId}/trabajadores/${trabajadorId}`),
   },

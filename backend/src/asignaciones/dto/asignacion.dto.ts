@@ -1,8 +1,15 @@
-import { IsNumber } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsNumber, IsArray, IsOptional } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class AsignarTrabajadorDto {
-  @ApiProperty({ example: 1 })
+  @ApiPropertyOptional({ example: 1 })
   @IsNumber()
-  trabajador_id: number;
+  @IsOptional()
+  trabajador_id?: number;
+
+  @ApiPropertyOptional({ example: [1, 2, 3] })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  @IsOptional()
+  trabajador_ids?: number[];
 }

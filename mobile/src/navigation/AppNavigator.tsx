@@ -8,8 +8,8 @@ import LoginScreen from '../screens/LoginScreen';
 import BoardScreen from '../screens/BoardScreen';
 import ActivityDetailScreen from '../screens/ActivityDetailScreen';
 import CreateActivityScreen from '../screens/CreateActivityScreen';
+import EditActivityScreen from '../screens/EditActivityScreen';
 import UsersAdminScreen from '../screens/UsersAdminScreen';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -33,8 +33,8 @@ function BoardTabs() {
         headerStyle: { backgroundColor: '#1565C0' },
         headerTintColor: '#fff',
         headerRight: () => (
-          <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
-            <Text style={styles.logoutText}>Salir</Text>
+          <TouchableOpacity onPress={handleLogout} style={{ marginRight: 16, paddingVertical: 4, paddingHorizontal: 10 }}>
+            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>Salir</Text>
           </TouchableOpacity>
         ),
       }}
@@ -93,14 +93,18 @@ export default function AppNavigator() {
                 headerTintColor: '#fff',
               }}
             />
+            <Stack.Screen
+              name="EditActivity"
+              component={EditActivityScreen}
+              options={{
+                title: 'Editar Actividad',
+                headerStyle: { backgroundColor: '#1565C0' },
+                headerTintColor: '#fff',
+              }}
+            />
           </>
         )}
       </Stack.Navigator>
     </NavigationContainer>
   );
 }
-
-const styles = {
-  logoutBtn: { marginRight: 16, paddingVertical: 4, paddingHorizontal: 10 },
-  logoutText: { color: '#fff', fontSize: 14, fontWeight: '600' as const },
-};
