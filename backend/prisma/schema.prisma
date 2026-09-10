@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model actividad_trabajador {
+  id               BigInt       @id @default(autoincrement())
+  actividad_id     BigInt
+  trabajador_id    BigInt
+  asignado_por     BigInt
+  fecha_asignacion DateTime     @default(now()) @db.Timestamp(6)
+  created_at       DateTime     @default(now()) @db.Timestamp(6)
+  actividades      actividades  @relation(fields: [actividad_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_actividad_trabajador_actividad")
+  usuarios         usuarios     @relation(fields: [asignado_por], references: [id], onUpdate: NoAction, map: "fk_actividad_trabajador_asignado_por")
+  trabajadores     trabajadores @relation(fields: [trabajador_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_actividad_trabajador_trabajador")
+
+  @@unique([actividad_id, trabajador_id], map: "uq_actividad_trabajador")
+  @@index([actividad_id], map: "idx_actividad_trabajador_actividad")
+  @@index([trabajador_id], map: "idx_actividad_trabajador_trabajador")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model actividades {
+  id                   BigInt                 @id @default(autoincrement())
+  titulo               String                 @db.VarChar(200)
+  descripcion          String?
+  ubicacion            String?                @db.VarChar(255)
+  fecha_inicio         DateTime               @db.Date
+  fecha_fin            DateTime?              @db.Date
+  estado               String                 @default("PENDIENTE") @db.VarChar(20)
+  encargado_id         BigInt
+  created_at           DateTime               @default(now()) @db.Timestamp(6)
+  updated_at           DateTime               @default(now()) @db.Timestamp(6)
+  actividad_trabajador actividad_trabajador[]
+  usuarios             usuarios               @relation(fields: [encargado_id], references: [id], onUpdate: NoAction, map: "fk_actividad_encargado")
+  imagenes             imagenes[]
+  resultados           resultados[]
+
+  @@index([encargado_id], map: "idx_actividades_encargado")
+  @@index([estado], map: "idx_actividades_estado")
+  @@index([fecha_inicio], map: "idx_actividades_fecha_inicio")
+}
+
+model imagenes {
+  id             BigInt      @id @default(autoincrement())
+  actividad_id   BigInt
+  nombre_archivo String      @db.VarChar(255)
+  ruta           String      @db.VarChar(500)
+  descripcion    String?
+  subido_por     BigInt
+  created_at     DateTime    @default(now()) @db.Timestamp(6)
+  actividades    actividades @relation(fields: [actividad_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_imagen_actividad")
+  usuarios       usuarios    @relation(fields: [subido_por], references: [id], onUpdate: NoAction, map: "fk_imagen_usuario")
+
+  @@index([actividad_id], map: "idx_imagenes_actividad")
+}
+
+model resultados {
+  id              BigInt      @id @default(autoincrement())
+  actividad_id    BigInt
+  resultado       String
+  observacion     String?
+  registrado_por  BigInt
+  fecha_resultado DateTime    @default(now()) @db.Timestamp(6)
+  created_at      DateTime    @default(now()) @db.Timestamp(6)
+  updated_at      DateTime    @default(now()) @db.Timestamp(6)
+  actividades     actividades @relation(fields: [actividad_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_resultado_actividad")
+  usuarios        usuarios    @relation(fields: [registrado_por], references: [id], onUpdate: NoAction, map: "fk_resultado_usuario")
+
+  @@index([actividad_id], map: "idx_resultados_actividad")
+}
+
+model trabajadores {
+  id                   BigInt                 @id @default(autoincrement())
+  usuario_id           BigInt                 @unique(map: "uq_trabajadores_usuario_id")
+  nombre               String                 @db.VarChar(100)
+  apellido             String                 @db.VarChar(100)
+  email                String?                @unique(map: "uq_trabajadores_email") @db.VarChar(150)
+  activo               Boolean                @default(true)
+  created_at           DateTime               @default(now()) @db.Timestamp(6)
+  updated_at           DateTime               @default(now()) @db.Timestamp(6)
+  actividad_trabajador actividad_trabajador[]
+  usuarios             usuarios               @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_trabajador_usuario")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model usuarios {
+  id                   BigInt                 @id @default(autoincrement())
+  nombre               String                 @db.VarChar(100)
+  apellido             String                 @db.VarChar(100)
+  email                String                 @unique(map: "uq_usuarios_email") @db.VarChar(150)
+  password_hash        String                 @db.VarChar(255)
+  rol                  String                 @db.VarChar(20)
+  activo               Boolean                @default(true)
+  created_at           DateTime               @default(now()) @db.Timestamp(6)
+  updated_at           DateTime               @default(now()) @db.Timestamp(6)
+  actividad_trabajador actividad_trabajador[]
+  actividades          actividades[]
+  imagenes             imagenes[]
+  resultados           resultados[]
+  trabajadores         trabajadores?
+
+  @@index([rol], map: "idx_usuarios_rol")
+}
