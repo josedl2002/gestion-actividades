@@ -1,7 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../api/auth';
 import { storage } from '../lib/storage';
+import { emitLogout } from '../lib/events';
 import type { User } from '../types';
+
+export { emitLogout };
 
 interface AuthContextType {
   user: User | null;
@@ -19,6 +22,8 @@ const AuthContext = createContext<AuthContextType>({
   logout: async () => {},
 });
 
+const AUTH_LOGOUT_EVENT = 'auth:logout';
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -34,10 +39,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(JSON.parse(storedUser));
         }
       } catch {
+        await storage.deleteItem('token');
+        await storage.deleteItem('user');
       } finally {
         setIsLoading(false);
       }
     })();
+  }, []);
+
+  useEffect(() => {
+    const handleLogout = async () => {
+      setToken(null);
+      setUser(null);
+      await storage.deleteItem('token');
+      await storage.deleteItem('user');
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener(AUTH_LOGOUT_EVENT, handleLogout);
+      return () => window.removeEventListener(AUTH_LOGOUT_EVENT, handleLogout);
+    }
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -49,10 +70,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    await storage.deleteItem('token');
-    await storage.deleteItem('user');
     setToken(null);
     setUser(null);
+    await storage.deleteItem('token');
+    await storage.deleteItem('user');
   }, []);
 
   return (

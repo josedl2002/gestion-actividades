@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -31,21 +32,43 @@ export class ActividadesController {
   @ApiQuery({ name: 'estado', required: false })
   @ApiQuery({ name: 'ubicacion', required: false })
   @ApiQuery({ name: 'fecha_inicio', required: false })
+  @ApiQuery({ name: 'search', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'limit', required: false })
   findAll(
     @Req() req: Request,
     @Query('estado') estado?: string,
     @Query('ubicacion') ubicacion?: string,
     @Query('fecha_inicio') fecha_inicio?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     const user = req.user as any;
-    return this.actividadesService.findAll(user.id, user.rol, { estado, ubicacion, fecha_inicio });
+    return this.actividadesService.findAll(user.id, user.rol, {
+      estado,
+      ubicacion,
+      fecha_inicio,
+      search,
+      page: page ? parseInt(page) : undefined,
+      limit: limit ? parseInt(limit) : undefined,
+    });
+  }
+
+  @Get('estadisticas')
+  @Roles('ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR')
+  @ApiOperation({ summary: 'Obtener estadísticas de actividades' })
+  getEstadisticas(@Req() req: Request) {
+    const user = req.user as any;
+    return this.actividadesService.getEstadisticas(user.id, user.rol);
   }
 
   @Get(':id')
   @Roles('ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR')
   @ApiOperation({ summary: 'Obtener actividad con trabajadores, resultados e imágenes' })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.actividadesService.findOne(id);
+  findOne(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    const user = req.user as any;
+    return this.actividadesService.findOne(id, user.id, user.rol);
   }
 
   @Post()
@@ -78,5 +101,16 @@ export class ActividadesController {
   ) {
     const user = req.user as any;
     return this.actividadesService.updateEstado(id, dto, user.id, user.rol);
+  }
+
+  @Delete(':id')
+  @Roles('ADMINISTRADOR', 'ENCARGADO')
+  @ApiOperation({ summary: 'Eliminar actividad (solo ADMIN o ENCARGADO dueño)' })
+  delete(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+  ) {
+    const user = req.user as any;
+    return this.actividadesService.delete(id, user.id, user.rol);
   }
 }

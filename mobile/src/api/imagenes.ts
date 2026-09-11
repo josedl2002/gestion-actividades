@@ -43,5 +43,8 @@ export const imagenesApi = {
     });
   },
 
+  update: (id: number, descripcion: string) =>
+    api.patch<Imagen>(`/imagenes/${id}`, { descripcion }),
+
   remove: (id: number) => api.delete(`/imagenes/${id}`),
 };

@@ -61,4 +61,9 @@ export class UpdateEstadoDto {
   @ApiProperty({ enum: ['PENDIENTE', 'EN_PROCESO', 'COMPLETADA', 'CANCELADA'] })
   @IsIn(['PENDIENTE', 'EN_PROCESO', 'COMPLETADA', 'CANCELADA'])
   estado: string;
+
+  @ApiPropertyOptional({ example: 'Se completó satisfactoriamente' })
+  @IsOptional()
+  @IsString()
+  motivo?: string;
 }

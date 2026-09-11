@@ -11,6 +11,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import Logo from '../components/Logo';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -91,6 +92,9 @@ export default function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.card}>
+          <View style={{ alignItems: 'center', marginBottom: 16 }}>
+            <Logo size={70} />
+          </View>
           <Text style={styles.title}>Gestión de Actividades</Text>
           <Text style={styles.subtitle}>Inicia sesión para continuar</Text>
 

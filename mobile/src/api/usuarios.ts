@@ -1,8 +1,9 @@
 import { api } from './client';
-import type { User, Trabajador } from '../types';
+import type { User, Trabajador, PaginatedResponse } from '../types';
 
 export const usuariosApi = {
-  list: (params?: { rol?: string }) => api.get<User[]>('/usuarios', { params }),
+  list: (params?: { rol?: string; search?: string; page?: number; limit?: number }) =>
+    api.get<PaginatedResponse<User>>('/usuarios', { params }),
 
   getOne: (id: number) => api.get<User>(`/usuarios/${id}`),
 
@@ -28,6 +29,9 @@ export const usuariosApi = {
   trabajadores: {
     assign: (actividadId: number, trabajadorId: number) =>
       api.post(`/actividades/${actividadId}/trabajadores`, { trabajador_id: trabajadorId }),
+
+    assignBulk: (actividadId: number, trabajadorIds: number[]) =>
+      api.post(`/actividades/${actividadId}/trabajadores`, { trabajador_ids: trabajadorIds }),
 
     remove: (actividadId: number, trabajadorId: number) =>
       api.delete(`/actividades/${actividadId}/trabajadores/${trabajadorId}`),

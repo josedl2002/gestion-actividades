@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Delete,
   Param,
   Body,
@@ -20,6 +21,14 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ImagenesService } from './imagenes.service';
 import { Request } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+};
 
 @ApiTags('Imágenes')
 @ApiBearerAuth()
@@ -40,8 +49,8 @@ export class ImagenesController {
       storage: diskStorage({
         destination: './uploads',
         filename: (_req, file, cb) => {
-          const uniqueName = `${uuidv4()}${extname(file.originalname)}`;
-          cb(null, uniqueName);
+          const ext = MIME_TO_EXT[file.mimetype] || extname(file.originalname);
+          cb(null, `${uuidv4()}${ext}`);
         },
       }),
       fileFilter: (_req, file, cb) => {
@@ -73,8 +82,25 @@ export class ImagenesController {
     if (!file) {
       throw new BadRequestException('Se requiere un archivo de imagen');
     }
+    if (descripcion && descripcion.length > 500) {
+      throw new BadRequestException('La descripción no puede exceder 500 caracteres');
+    }
     const user = req.user as any;
     return this.imagenesService.create(id, file, descripcion, user.id);
+  }
+
+  @Patch('imagenes/:id')
+  @ApiOperation({ summary: 'Actualizar descripción de imagen (solo admin o quien la subió)' })
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body('descripcion') descripcion: string,
+    @Req() req: Request,
+  ) {
+    if (descripcion && descripcion.length > 500) {
+      throw new BadRequestException('La descripción no puede exceder 500 caracteres');
+    }
+    const user = req.user as any;
+    return this.imagenesService.update(id, descripcion, user.id, user.rol);
   }
 
   @Delete('imagenes/:id')

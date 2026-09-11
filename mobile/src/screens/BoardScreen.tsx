@@ -8,11 +8,13 @@ import {
   RefreshControl,
   ActivityIndicator,
   Modal,
+  TextInput,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import { actividadesApi } from '../api/actividades';
 import { useAuth } from '../context/AuthContext';
+import { confirm } from '../components/SweetAlertNative';
 import type { Actividad, EstadoActividad } from '../types';
 
 const COLUMNS: { key: EstadoActividad; label: string; color: string }[] = [
@@ -44,13 +46,16 @@ export default function BoardScreen() {
   const [showEstadoModal, setShowEstadoModal] = useState(false);
   const [selectedActividad, setSelectedActividad] = useState<Actividad | null>(null);
   const [estadoError, setEstadoError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
 
   const isEncargado = user?.rol === 'ENCARGADO' || user?.rol === 'ADMINISTRADOR';
 
-  const { data: actividades = [], isLoading, refetch } = useQuery({
-    queryKey: ['actividades'],
-    queryFn: () => actividadesApi.list().then((r) => r.data),
+  const { data: response, isLoading, refetch } = useQuery({
+    queryKey: ['actividades', search],
+    queryFn: () => actividadesApi.list(search ? { search } : undefined).then((r) => r.data),
   });
+
+  const actividades = response?.data || [];
 
   const estadoMutation = useMutation({
     mutationFn: ({ id, estado }: { id: number; estado: string }) =>
@@ -62,7 +67,6 @@ export default function BoardScreen() {
       setEstadoError(null);
     },
     onError: (error: any) => {
-      console.error('[ESTADO] Error:', error);
       const msg = error?.response?.data?.message || 'Error al cambiar estado';
       setEstadoError(Array.isArray(msg) ? msg[0] : msg);
     },
@@ -73,6 +77,7 @@ export default function BoardScreen() {
     : actividades;
 
   const getAvailableStates = (actividad: Actividad): EstadoActividad[] => {
+    if (actividad.estado === 'COMPLETADA') return [];
     if (user?.rol === 'TRABAJADOR') {
       return WORKER_FLOW[actividad.estado];
     }
@@ -84,25 +89,48 @@ export default function BoardScreen() {
     setShowEstadoModal(true);
   };
 
-  const handleConfirmEstado = (newEstado: EstadoActividad) => {
+  const handleConfirmEstado = async (newEstado: EstadoActividad) => {
     if (!selectedActividad) return;
     setEstadoError(null);
-    const ok = window.confirm(
-      `¿Cambiar estado de "${selectedActividad.titulo}" a ${ESTADO_LABELS[newEstado]}?`
-    );
+    const ok = await confirm({
+      type: 'info',
+      title: 'Cambiar Estado',
+      message: `¿Cambiar estado de "${selectedActividad.titulo}" a ${ESTADO_LABELS[newEstado]}?`,
+      confirmText: 'Cambiar',
+    });
     if (ok) {
       estadoMutation.mutate({ id: selectedActividad.id, estado: newEstado });
     }
   };
 
+  const isOverdue = (actividad: Actividad): boolean => {
+    if (!actividad.fecha_fin) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const fechaFin = new Date(actividad.fecha_fin);
+    fechaFin.setHours(0, 0, 0, 0);
+    return fechaFin < today && actividad.estado !== 'COMPLETADA' && actividad.estado !== 'CANCELADA';
+  };
+
+  const getDaysOverdue = (actividad: Actividad): number => {
+    if (!actividad.fecha_fin) return 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const fechaFin = new Date(actividad.fecha_fin);
+    fechaFin.setHours(0, 0, 0, 0);
+    const diff = today.getTime() - fechaFin.getTime();
+    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  };
+
   const renderCard = (actividad: Actividad) => {
     const available = getAvailableStates(actividad);
     const estadoActual = COLUMNS.find((c) => c.key === actividad.estado);
+    const overdue = isOverdue(actividad);
 
     return (
       <TouchableOpacity
         key={actividad.id}
-        style={styles.card}
+        style={[styles.card, overdue && styles.cardOverdue]}
         onPress={() => navigation.navigate('ActivityDetail', { id: actividad.id })}
       >
         <View style={styles.cardHeader}>
@@ -111,6 +139,13 @@ export default function BoardScreen() {
             <Text style={styles.estadoBadgeText}>{estadoActual?.label}</Text>
           </View>
         </View>
+        {overdue && (
+          <View style={styles.overdueBadge}>
+            <Text style={styles.overdueText}>
+              ⚠️ {getDaysOverdue(actividad)} días atrasada
+            </Text>
+          </View>
+        )}
         {actividad.ubicacion && (
           <Text style={styles.cardLocation} numberOfLines={1}>📍 {actividad.ubicacion}</Text>
         )}
@@ -144,6 +179,15 @@ export default function BoardScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.searchContainer}>
+        <TextInput
+          style={styles.searchInput}
+          placeholder="🔍 Buscar actividades..."
+          value={search}
+          onChangeText={setSearch}
+        />
+      </View>
+
       <View style={styles.filterRow}>
         <TouchableOpacity
           style={[styles.filterChip, !selectedEstado && styles.filterChipActive]}
@@ -231,6 +275,15 @@ export default function BoardScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F5' },
+  searchContainer: { padding: 12, paddingBottom: 0 },
+  searchInput: {
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 14,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
   filterRow: {
     flexDirection: 'row',
     padding: 12,
@@ -259,6 +312,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 3,
   },
+  cardOverdue: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#F44336',
+  },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -272,6 +329,14 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   estadoBadgeText: { color: '#fff', fontSize: 11, fontWeight: '600' },
+  overdueBadge: {
+    backgroundColor: '#FFEBEE',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginBottom: 6,
+  },
+  overdueText: { color: '#C62828', fontSize: 12, fontWeight: '600' },
   cardLocation: { fontSize: 13, color: '#757575', marginBottom: 2 },
   cardDate: { fontSize: 12, color: '#9E9E9E', marginBottom: 8 },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },

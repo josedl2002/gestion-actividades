@@ -1,13 +1,15 @@
-import { IsString, IsEmail, IsOptional, IsBoolean, MinLength, IsIn } from 'class-validator';
+import { IsString, IsEmail, IsOptional, IsBoolean, MinLength, IsIn, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateUsuarioDto {
   @ApiProperty({ example: 'Juan' })
   @IsString()
+  @MaxLength(100)
   nombre: string;
 
   @ApiProperty({ example: 'Pérez' })
   @IsString()
+  @MaxLength(100)
   apellido: string;
 
   @ApiProperty({ example: 'juan@example.com' })
@@ -17,6 +19,7 @@ export class CreateUsuarioDto {
   @ApiProperty({ example: 'password123' })
   @IsString()
   @MinLength(6)
+  @MaxLength(128)
   password: string;
 
   @ApiProperty({ enum: ['ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR'] })
@@ -28,11 +31,13 @@ export class UpdateUsuarioDto {
   @ApiPropertyOptional({ example: 'Juan' })
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   nombre?: string;
 
   @ApiPropertyOptional({ example: 'Pérez' })
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   apellido?: string;
 
   @ApiPropertyOptional({ example: 'juan@example.com' })
@@ -44,6 +49,7 @@ export class UpdateUsuarioDto {
   @IsOptional()
   @IsString()
   @MinLength(6)
+  @MaxLength(128)
   password?: string;
 
   @ApiPropertyOptional({ enum: ['ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR'] })

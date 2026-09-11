@@ -7,6 +7,8 @@ import { ActividadesModule } from './actividades/actividades.module';
 import { AsignacionesModule } from './asignaciones/asignaciones.module';
 import { ResultadosModule } from './resultados/resultados.module';
 import { ImagenesModule } from './imagenes/imagenes.module';
+import { HistorialModule } from './historial/historial.module';
+import { EventsModule } from './events/events.module';
 
 @Module({
   imports: [
@@ -18,6 +20,8 @@ import { ImagenesModule } from './imagenes/imagenes.module';
     AsignacionesModule,
     ResultadosModule,
     ImagenesModule,
+    HistorialModule,
+    EventsModule,
   ],
 })
 export class AppModule {}

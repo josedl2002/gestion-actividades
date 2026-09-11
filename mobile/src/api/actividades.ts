@@ -5,11 +5,22 @@ interface ActividadesFilters {
   estado?: string;
   ubicacion?: string;
   fecha_inicio?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+interface ActividadesResponse {
+  data: Actividad[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export const actividadesApi = {
   list: (filters?: ActividadesFilters) =>
-    api.get<Actividad[]>('/actividades', { params: filters }),
+    api.get<ActividadesResponse>('/actividades', { params: filters }),
 
   getOne: (id: number) =>
     api.get<ActividadDetail>(`/actividades/${id}`),
@@ -30,6 +41,12 @@ export const actividadesApi = {
     fecha_fin: string;
   }>) => api.patch<Actividad>(`/actividades/${id}`, data),
 
-  updateEstado: (id: number, estado: string) =>
-    api.patch<Actividad>(`/actividades/${id}/estado`, { estado }),
+  updateEstado: (id: number, estado: string, motivo?: string) =>
+    api.patch<Actividad>(`/actividades/${id}/estado`, { estado, motivo }),
+
+  delete: (id: number) =>
+    api.delete(`/actividades/${id}`),
+
+  getEstadisticas: () =>
+    api.get<{ total: number; pendientes: number; enProceso: number; completadas: number; canceladas: number }>('/actividades/estadisticas'),
 };

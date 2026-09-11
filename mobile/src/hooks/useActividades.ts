@@ -1,36 +1,46 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { actividadesApi } from '../api/actividades';
 import { resultadosApi } from '../api/resultados';
+import { historialApi } from '../api/historial';
 import type { Actividad, ActividadDetail, EstadoActividad } from '../types';
 
 interface ActividadesFilters {
   estado?: string;
   ubicacion?: string;
   fecha_inicio?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
 }
 
 export function useActividades(filters?: ActividadesFilters) {
   const queryClient = useQueryClient();
 
-  const { data: actividades = [], isLoading, refetch } = useQuery({
+  const { data: response, isLoading, refetch } = useQuery({
     queryKey: ['actividades', filters],
     queryFn: () => actividadesApi.list(filters).then((r) => r.data),
   });
 
+  const actividades = response?.data || [];
+  const total = response?.total || 0;
+  const totalPages = response?.totalPages || 0;
+
   const estadoMutation = useMutation({
-    mutationFn: ({ id, estado }: { id: number; estado: string }) =>
-      actividadesApi.updateEstado(id, estado),
+    mutationFn: ({ id, estado, motivo }: { id: number; estado: string; motivo?: string }) =>
+      actividadesApi.updateEstado(id, estado, motivo),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['actividades'] });
     },
   });
 
-  const updateEstado = (id: number, estado: EstadoActividad) => {
-    estadoMutation.mutate({ id, estado });
+  const updateEstado = (id: number, estado: EstadoActividad, motivo?: string) => {
+    estadoMutation.mutate({ id, estado, motivo });
   };
 
   return {
     actividades,
+    total,
+    totalPages,
     isLoading,
     refetch,
     updateEstado,
@@ -57,6 +67,30 @@ export function useActividadDetail(id: number) {
 
   const addResult = (resultado: string, observacion?: string) => {
     resultMutation.mutate({ resultado, observacion });
+  };
+
+  const updateResultMutation = useMutation({
+    mutationFn: ({ resultadoId, data }: { resultadoId: number; data: Partial<{ resultado: string; observacion: string }> }) =>
+      resultadosApi.update(id, resultadoId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['actividad', id] });
+    },
+  });
+
+  const updateResult = (resultadoId: number, data: Partial<{ resultado: string; observacion: string }>) => {
+    updateResultMutation.mutate({ resultadoId, data });
+  };
+
+  const deleteResultMutation = useMutation({
+    mutationFn: (resultadoId: number) =>
+      resultadosApi.delete(id, resultadoId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['actividad', id] });
+    },
+  });
+
+  const deleteResult = (resultadoId: number) => {
+    deleteResultMutation.mutate(resultadoId);
   };
 
   const addWorkerMutation = useMutation({
@@ -87,16 +121,44 @@ export function useActividadDetail(id: number) {
     removeWorkerMutation.mutate(trabajadorId);
   };
 
+  const deleteActividadMutation = useMutation({
+    mutationFn: () => actividadesApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['actividades'] });
+      queryClient.invalidateQueries({ queryKey: ['estadisticas'] });
+    },
+  });
+
+  const deleteActividad = () => {
+    deleteActividadMutation.mutate();
+  };
+
   return {
     actividad,
     isLoading,
     refetch,
     addResult,
     isAddingResult: resultMutation.isPending,
+    updateResult,
+    isUpdatingResult: updateResultMutation.isPending,
+    deleteResult,
+    isDeletingResult: deleteResultMutation.isPending,
     assignWorker,
     isAssigningWorker: addWorkerMutation.isPending,
     assignWorkerError: addWorkerMutation.error,
     removeWorker,
     isRemovingWorker: removeWorkerMutation.isPending,
+    deleteActividad,
+    isDeletingActividad: deleteActividadMutation.isPending,
   };
+}
+
+export function useHistorial(actividadId: number) {
+  const { data: historial = [], isLoading } = useQuery({
+    queryKey: ['historial', actividadId],
+    queryFn: () => historialApi.list(actividadId).then((r) => r.data),
+    enabled: !!actividadId,
+  });
+
+  return { historial, isLoading };
 }

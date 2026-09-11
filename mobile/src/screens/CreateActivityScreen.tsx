@@ -5,13 +5,14 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   ScrollView,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import { actividadesApi } from '../api/actividades';
+import { alert } from '../components/SweetAlertNative';
 
 export default function CreateActivityScreen() {
   const navigation = useNavigation();
@@ -36,18 +37,30 @@ export default function CreateActivityScreen() {
       navigation.goBack();
     },
     onError: (err: any) => {
-      Alert.alert('Error', err.response?.data?.message?.[0] || 'No se pudo crear');
+      alert({ type: 'error', title: 'Error', message: err.response?.data?.message?.[0] || 'No se pudo crear' });
     },
   });
 
   const handleSubmit = () => {
-    if (!titulo.trim()) { Alert.alert('Error', 'El título es requerido'); return; }
-    if (!fechaInicio) { Alert.alert('Error', 'La fecha de inicio es requerida'); return; }
+    if (!titulo.trim()) { alert({ type: 'warning', title: 'El título es requerido' }); return; }
+    if (!fechaInicio) { alert({ type: 'warning', title: 'La fecha de inicio es requerida' }); return; }
     mutation.mutate();
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}>
+          <Text style={styles.closeBtnText}>✕</Text>
+        </TouchableOpacity>
+        <Text style={styles.title}>Nueva Actividad</Text>
+        <View style={{ width: 32 }} />
+      </View>
+
       <Text style={styles.label}>Título *</Text>
       <TextInput style={styles.input} value={titulo} onChangeText={setTitulo} placeholder="Título de la actividad" />
 
@@ -63,41 +76,106 @@ export default function CreateActivityScreen() {
       <Text style={styles.label}>Fecha fin</Text>
       <TextInput style={styles.input} value={fechaFin} onChangeText={setFechaFin} placeholder="YYYY-MM-DD (opcional)" />
 
-      <TouchableOpacity
-        style={[styles.button, mutation.isPending && styles.buttonDisabled]}
-        onPress={handleSubmit}
-        disabled={mutation.isPending}
-      >
-        {mutation.isPending ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.buttonText}>Crear Actividad</Text>
-        )}
-      </TouchableOpacity>
+      <View style={styles.footer}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.cancelBtn}>
+          <Text style={styles.cancelBtnText}>Cancelar</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.submitBtn, mutation.isPending && styles.buttonDisabled]}
+          onPress={handleSubmit}
+          disabled={mutation.isPending}
+        >
+          {mutation.isPending ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.submitBtnText}>Crear Actividad</Text>
+          )}
+        </TouchableOpacity>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F5F5' },
-  content: { padding: 20 },
-  label: { fontSize: 14, fontWeight: '600', color: '#424242', marginBottom: 6, marginTop: 12 },
-  input: {
+  container: {
+    flex: 1,
+  },
+  content: {
+    flexGrow: 1,
     backgroundColor: '#fff',
+    margin: 16,
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 8,
+    maxHeight: '90%',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#212121',
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F5F5F5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeBtnText: {
+    fontSize: 16,
+    color: '#757575',
+    fontWeight: '600',
+  },
+  label: { fontSize: 13, fontWeight: '600', color: '#424242', marginBottom: 6, marginTop: 12 },
+  input: {
+    backgroundColor: '#FAFAFA',
     borderWidth: 1,
     borderColor: '#E0E0E0',
     borderRadius: 8,
     padding: 12,
-    fontSize: 16,
+    fontSize: 15,
+    color: '#212121',
   },
   textArea: { height: 80, textAlignVertical: 'top' },
-  button: {
-    backgroundColor: '#1565C0',
-    borderRadius: 8,
-    padding: 16,
-    alignItems: 'center',
+  footer: {
+    flexDirection: 'row',
+    gap: 10,
     marginTop: 24,
   },
-  buttonDisabled: { opacity: 0.7 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  cancelBtn: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 8,
+    padding: 14,
+    alignItems: 'center',
+  },
+  cancelBtnText: {
+    color: '#757575',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  submitBtn: {
+    flex: 1,
+    backgroundColor: '#1565C0',
+    borderRadius: 8,
+    padding: 14,
+    alignItems: 'center',
+  },
+  submitBtnText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  buttonDisabled: { opacity: 0.6 },
 });

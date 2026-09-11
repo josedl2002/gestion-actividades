@@ -2,16 +2,21 @@ import React, { useState } from 'react';
 import { useActividades } from '../hooks/useActividades';
 import WebCard from '../components/web/WebCard';
 import WebModal from '../components/web/WebModal';
+import Skeleton from '../components/Skeleton';
 import { COLORS, ESTADO_CONFIG, WORKER_FLOW } from '../lib/constants';
-import { webButton } from '../lib/webStyles';
+import { webButton, webForm } from '../lib/webStyles';
 import { useAuth } from '../context/AuthContext';
+import { useResponsive } from '../hooks/useResponsive';
+import { useDebounce } from '../hooks/useDebounce';
+import { extractError } from '../lib/errorHandler';
+import { useToast } from '../components/web/Toast';
 import type { Actividad, EstadoActividad } from '../types';
 
-const COLUMNS: { key: EstadoActividad; label: string; color: string }[] = [
-  { key: 'PENDIENTE', label: 'Pendiente', color: '#FF9800' },
-  { key: 'EN_PROCESO', label: 'En Proceso', color: '#2196F3' },
-  { key: 'COMPLETADA', label: 'Completada', color: '#4CAF50' },
-  { key: 'CANCELADA', label: 'Cancelada', color: '#F44336' },
+const COLUMNS: { key: EstadoActividad; label: string; color: string; icon: string }[] = [
+  { key: 'PENDIENTE', label: 'Pendiente', color: '#D97706', icon: '⏳' },
+  { key: 'EN_PROCESO', label: 'En Proceso', color: '#2563EB', icon: '🔄' },
+  { key: 'COMPLETADA', label: 'Completada', color: '#059669', icon: '✅' },
+  { key: 'CANCELADA', label: 'Cancelada', color: '#DC2626', icon: '❌' },
 ];
 
 interface BoardScreenProps {
@@ -20,13 +25,21 @@ interface BoardScreenProps {
 
 export default function BoardScreen({ onNavigate }: BoardScreenProps) {
   const { user } = useAuth();
-  const { actividades, isLoading, updateEstado } = useActividades();
+  const { isMobile } = useResponsive();
+  const toast = useToast();
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
+  const { actividades, isLoading, updateEstado } = useActividades(
+    debouncedSearch ? { search: debouncedSearch } : undefined
+  );
   const [selectedActividad, setSelectedActividad] = useState<Actividad | null>(null);
   const [showEstadoModal, setShowEstadoModal] = useState(false);
+  const [changingEstado, setChangingEstado] = useState(false);
 
   const isEncargado = user?.rol === 'ENCARGADO' || user?.rol === 'ADMINISTRADOR';
 
   const getAvailableStates = (actividad: Actividad): EstadoActividad[] => {
+    if (actividad.estado === 'COMPLETADA') return [];
     if (user?.rol === 'TRABAJADOR') {
       return [...WORKER_FLOW[actividad.estado]] as EstadoActividad[];
     }
@@ -48,109 +61,174 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
     }
   };
 
-  const handleConfirmEstado = (newEstado: EstadoActividad) => {
+  const handleConfirmEstado = async (newEstado: EstadoActividad) => {
     if (!selectedActividad) return;
-    updateEstado(selectedActividad.id, newEstado);
-    setShowEstadoModal(false);
-    setSelectedActividad(null);
+    setChangingEstado(true);
+    try {
+      await updateEstado(selectedActividad.id, newEstado);
+      toast.success(`Estado cambiado a ${ESTADO_CONFIG[newEstado]?.label}`);
+      setShowEstadoModal(false);
+      setSelectedActividad(null);
+    } catch (err: any) {
+      toast.error(extractError(err).message);
+    } finally {
+      setChangingEstado(false);
+    }
   };
 
   const getActivityCountByEstado = (estado: EstadoActividad) => {
     return actividades.filter((a) => a.estado === estado).length;
   };
 
+  const totalActivities = actividades.length;
+
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      {/* Header */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 20,
+        alignItems: isMobile ? 'stretch' : 'center',
+        marginBottom: 24,
+        gap: 12,
+        flexDirection: isMobile ? 'column' : 'row',
       }}>
-        <div style={{ fontSize: 20, fontWeight: 700, color: COLORS.text }}>
-          Tablero de Actividades
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <input
+            type="text"
+            placeholder="Buscar actividades..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{
+              ...webForm.input,
+              width: isMobile ? '100%' : 280,
+              padding: '10px 14px 10px 36px',
+              backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E")`,
+              backgroundRepeat: 'no-repeat',
+              backgroundPosition: '12px center',
+            }}
+          />
+          {!isMobile && (
+            <span style={{ fontSize: 13, color: '#9CA3AF' }}>
+              {totalActivities} actividad{totalActivities !== 1 ? 'es' : ''}
+            </span>
+          )}
         </div>
         {isEncargado && (
           <button
             onClick={() => onNavigate?.('CreateActivity')}
-            style={webButton.primary}
+            style={{
+              ...webButton.primary,
+              width: isMobile ? '100%' : 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}
           >
-            + Nueva Actividad
+            <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
+            Nueva Actividad
           </button>
         )}
       </div>
 
+      {/* Board */}
       {isLoading ? (
-        <div style={{ textAlign: 'center', padding: 40, color: COLORS.textSecondary }}>
-          Cargando actividades...
+        <div style={{
+          display: 'flex', gap: 16, flex: 1, overflowX: 'auto',
+          paddingBottom: 16, flexDirection: isMobile ? 'column' : 'row',
+        }}>
+          {(isMobile ? COLUMNS.slice(0, 1) : COLUMNS).map((col) => (
+            <div key={col.key} style={{ flex: isMobile ? undefined : '1 1 0', minWidth: isMobile ? undefined : 280 }}>
+              <Skeleton height={20} width="50%" style={{ marginBottom: 16 }} />
+              {[1, 2, 3].map((i) => (
+                <div key={i} style={{ marginBottom: 12 }}>
+                  <Skeleton height={130} borderRadius={10} />
+                </div>
+              ))}
+            </div>
+          ))}
         </div>
       ) : (
         <div style={{
-          display: 'flex',
-          gap: 16,
-          flex: 1,
-          overflowX: 'auto',
-          paddingBottom: 16,
+          display: 'flex', gap: 16, flex: 1, overflowX: isMobile ? 'visible' : 'auto',
+          overflowY: isMobile ? 'auto' : 'visible', paddingBottom: 16,
+          flexDirection: isMobile ? 'column' : 'row',
         }}>
           {COLUMNS.map((col) => {
             const colActividades = actividades.filter((a) => a.estado === col.key);
+            const count = colActividades.length;
             return (
               <div key={col.key} style={{
-                flex: '1 1 0',
-                minWidth: 280,
-                maxWidth: 360,
+                flex: isMobile ? undefined : '1 1 0',
+                minWidth: isMobile ? undefined : 280,
+                maxWidth: isMobile ? undefined : 380,
                 display: 'flex',
                 flexDirection: 'column',
-                background: '#F8F9FA',
+                background: '#F9FAFB',
                 borderRadius: 12,
+                border: '1px solid #E5E7EB',
                 overflow: 'hidden',
               }}>
+                {/* Column Header */}
                 <div style={{
-                  padding: '12px 16px',
+                  padding: '14px 16px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  borderBottom: `3px solid ${col.color}`,
+                  borderBottom: '1px solid #E5E7EB',
+                  background: '#fff',
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <div style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: 5,
-                      background: col.color,
-                    }} />
-                    <span style={{ fontWeight: 600, fontSize: 14, color: COLORS.text }}>
-                      {col.label}
-                    </span>
+                      width: 32, height: 32, borderRadius: 8,
+                      background: `${col.color}12`,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: 14,
+                    }}>
+                      {col.icon}
+                    </div>
+                    <div>
+                      <span style={{ fontWeight: 600, fontSize: 13, color: '#111827', display: 'block' }}>
+                        {col.label}
+                      </span>
+                      <span style={{ fontSize: 11, color: '#9CA3AF' }}>
+                        {count} {count === 1 ? 'actividad' : 'actividades'}
+                      </span>
+                    </div>
                   </div>
-                  <span style={{
-                    background: col.color,
-                    color: '#fff',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    padding: '2px 8px',
-                    borderRadius: 10,
+                  <div style={{
+                    minWidth: 24, height: 24, borderRadius: 12,
+                    background: count > 0 ? col.color : '#E5E7EB',
+                    color: count > 0 ? '#fff' : '#9CA3AF',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: 11, fontWeight: 600,
+                    padding: '0 6px',
                   }}>
-                    {getActivityCountByEstado(col.key)}
-                  </span>
+                    {count}
+                  </div>
                 </div>
 
+                {/* Cards container */}
                 <div style={{
-                  flex: 1,
-                  padding: 12,
-                  overflowY: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
+                  flex: 1, padding: '12px', overflowY: 'auto',
+                  display: 'flex', flexDirection: 'column', gap: 10,
+                  minHeight: isMobile ? 100 : 200,
                 }}>
                   {colActividades.length === 0 ? (
                     <div style={{
-                      textAlign: 'center',
-                      padding: 24,
-                      color: COLORS.textMuted,
-                      fontSize: 13,
+                      textAlign: 'center', padding: 32, color: '#9CA3AF',
+                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
+                      flex: 1, justifyContent: 'center',
                     }}>
-                      Sin actividades
+                      <div style={{
+                        width: 48, height: 48, borderRadius: 24,
+                        background: '#F3F4F6', display: 'flex', alignItems: 'center',
+                        justifyContent: 'center', fontSize: 20, opacity: 0.5,
+                      }}>
+                        {col.icon}
+                      </div>
+                      <span style={{ fontSize: 13 }}>Sin actividades</span>
                     </div>
                   ) : (
                     colActividades.map((actividad) => (
@@ -160,20 +238,23 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
                           <button
                             onClick={(e) => handleEstadoClick(actividad, e)}
                             style={{
-                              position: 'absolute',
-                              bottom: 8,
-                              right: 8,
-                              background: 'rgba(21, 101, 192, 0.1)',
-                              border: 'none',
-                              borderRadius: 6,
-                              padding: '4px 10px',
-                              fontSize: 11,
-                              fontWeight: 600,
-                              color: COLORS.primary,
-                              cursor: 'pointer',
+                              position: 'absolute', top: 8, right: 8,
+                              background: '#fff',
+                              border: '1px solid #E5E7EB', borderRadius: 6,
+                              padding: '4px 10px', fontSize: 11, fontWeight: 500,
+                              color: '#6B7280', cursor: 'pointer',
+                              transition: 'all 0.15s',
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.background = '#F3F4F6';
+                              e.currentTarget.style.borderColor = '#D1D5DB';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.background = '#fff';
+                              e.currentTarget.style.borderColor = '#E5E7EB';
                             }}
                           >
-                            Cambiar estado →
+                            Cambiar
                           </button>
                         )}
                       </div>
@@ -186,11 +267,13 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
         </div>
       )}
 
+      {/* Estado change modal */}
       <WebModal
         visible={showEstadoModal}
         title="Cambiar Estado"
         onClose={() => { setShowEstadoModal(false); setSelectedActividad(null); }}
-        maxWidth={400}
+        size="sm"
+        loading={changingEstado}
       >
         {selectedActividad && (
           <>
@@ -204,29 +287,22 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
                   <button
                     key={estado}
                     onClick={() => handleConfirmEstado(estado)}
+                    disabled={changingEstado}
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '14px 16px',
-                      border: 'none',
-                      borderLeft: `4px solid ${config.color}`,
-                      borderRadius: 8,
-                      background: '#FAFAFA',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      transition: 'background 0.15s',
+                      display: 'flex', alignItems: 'center', gap: 12,
+                      padding: '14px 16px', border: '1px solid #E5E7EB',
+                      borderRadius: 8, background: '#fff',
+                      cursor: changingEstado ? 'not-allowed' : 'pointer',
+                      textAlign: 'left', transition: 'all 0.15s',
+                      opacity: changingEstado ? 0.6 : 1,
                     }}
-                    onMouseEnter={(e: React.MouseEvent) => (e.currentTarget as HTMLDivElement).style.background = '#F0F0F0'}
-                    onMouseLeave={(e: React.MouseEvent) => (e.currentTarget as HTMLDivElement).style.background = '#FAFAFA'}
+                    onMouseEnter={(e) => { if (!changingEstado) e.currentTarget.style.background = '#F9FAFB'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = '#fff'; }}
                   >
                     <div style={{
-                      width: 12,
-                      height: 12,
-                      borderRadius: 6,
-                      background: config.color,
+                      width: 10, height: 10, borderRadius: 5, background: config.color,
                     }} />
-                    <span style={{ fontSize: 15, fontWeight: 500, color: COLORS.text }}>
+                    <span style={{ fontSize: 14, fontWeight: 500, color: COLORS.text }}>
                       {config.label}
                     </span>
                   </button>
