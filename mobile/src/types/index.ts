@@ -10,6 +10,14 @@ export interface User {
   trabajador_id?: number | null;
 }
 
+export interface PaginatedResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface Trabajador {
   id: number;
   nombre: string;
@@ -69,15 +77,6 @@ export interface HistorialEntry {
   estado_anterior: string;
   estado_nuevo: string;
   motivo: string | null;
-  created_at: string;
-}
-
-export interface Comentario {
-  id: number;
-  actividad_id: number;
-  usuario_id: number;
-  usuario_nombre: string;
-  contenido: string;
   created_at: string;
 }
 

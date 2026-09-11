@@ -41,7 +41,6 @@ model actividades {
   imagenes             imagenes[]
   resultados           resultados[]
   historial            historial_actividad[]
-  comentarios          comentarios[]
 
   @@index([encargado_id], map: "idx_actividades_encargado")
   @@index([estado], map: "idx_actividades_estado")
@@ -106,7 +105,6 @@ model usuarios {
   imagenes             imagenes[]
   resultados           resultados[]
   historial            historial_actividad[]
-  comentarios          comentarios[]
   trabajadores         trabajadores?
 
   @@index([rol], map: "idx_usuarios_rol")
@@ -124,16 +122,4 @@ model historial_actividad {
   usuarios       usuarios    @relation(fields: [usuario_id], references: [id])
 
   @@index([actividad_id], map: "idx_historial_actividad")
-}
-
-model comentarios {
-  id             BigInt      @id @default(autoincrement())
-  actividad_id   BigInt
-  usuario_id     BigInt
-  contenido      String
-  created_at     DateTime   @default(now()) @db.Timestamp(6)
-  actividades    actividades @relation(fields: [actividad_id], references: [id], onDelete: Cascade)
-  usuarios       usuarios    @relation(fields: [usuario_id], references: [id])
-
-  @@index([actividad_id], map: "idx_comentarios_actividad")
 }

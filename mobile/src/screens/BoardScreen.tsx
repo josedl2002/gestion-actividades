@@ -14,6 +14,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import { actividadesApi } from '../api/actividades';
 import { useAuth } from '../context/AuthContext';
+import { confirm } from '../components/SweetAlertNative';
 import type { Actividad, EstadoActividad } from '../types';
 
 const COLUMNS: { key: EstadoActividad; label: string; color: string }[] = [
@@ -76,6 +77,7 @@ export default function BoardScreen() {
     : actividades;
 
   const getAvailableStates = (actividad: Actividad): EstadoActividad[] => {
+    if (actividad.estado === 'COMPLETADA') return [];
     if (user?.rol === 'TRABAJADOR') {
       return WORKER_FLOW[actividad.estado];
     }
@@ -87,12 +89,15 @@ export default function BoardScreen() {
     setShowEstadoModal(true);
   };
 
-  const handleConfirmEstado = (newEstado: EstadoActividad) => {
+  const handleConfirmEstado = async (newEstado: EstadoActividad) => {
     if (!selectedActividad) return;
     setEstadoError(null);
-    const ok = window.confirm(
-      `¿Cambiar estado de "${selectedActividad.titulo}" a ${ESTADO_LABELS[newEstado]}?`
-    );
+    const ok = await confirm({
+      type: 'info',
+      title: 'Cambiar Estado',
+      message: `¿Cambiar estado de "${selectedActividad.titulo}" a ${ESTADO_LABELS[newEstado]}?`,
+      confirmText: 'Cambiar',
+    });
     if (ok) {
       estadoMutation.mutate({ id: selectedActividad.id, estado: newEstado });
     }

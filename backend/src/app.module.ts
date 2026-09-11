@@ -8,7 +8,6 @@ import { AsignacionesModule } from './asignaciones/asignaciones.module';
 import { ResultadosModule } from './resultados/resultados.module';
 import { ImagenesModule } from './imagenes/imagenes.module';
 import { HistorialModule } from './historial/historial.module';
-import { ComentariosModule } from './comentarios/comentarios.module';
 import { EventsModule } from './events/events.module';
 
 @Module({
@@ -22,7 +21,6 @@ import { EventsModule } from './events/events.module';
     ResultadosModule,
     ImagenesModule,
     HistorialModule,
-    ComentariosModule,
     EventsModule,
   ],
 })

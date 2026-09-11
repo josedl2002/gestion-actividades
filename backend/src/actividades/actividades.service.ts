@@ -110,7 +110,7 @@ export class ActividadesService {
     };
   }
 
-  async findOne(id: number) {
+  async findOne(id: number, usuarioId?: number, rol?: string) {
     const actividad = await this.prisma.actividades.findUnique({
       where: { id: BigInt(id) },
       include: {
@@ -140,6 +140,25 @@ export class ActividadesService {
 
     if (!actividad) {
       throw new NotFoundException(`Actividad #${id} no encontrada`);
+    }
+
+    if (usuarioId !== undefined && rol !== undefined && rol !== 'ADMINISTRADOR') {
+      if (rol === 'ENCARGADO' && Number(actividad.encargado_id) !== usuarioId) {
+        throw new ForbiddenException('No tienes acceso a esta actividad');
+      }
+      if (rol === 'TRABAJADOR') {
+        const isAssigned = await this.prisma.actividad_trabajador.findUnique({
+          where: {
+            actividad_id_trabajador_id: {
+              actividad_id: BigInt(id),
+              trabajador_id: BigInt(usuarioId),
+            },
+          },
+        });
+        if (!isAssigned) {
+          throw new ForbiddenException('No estás asignado a esta actividad');
+        }
+      }
     }
 
     return {

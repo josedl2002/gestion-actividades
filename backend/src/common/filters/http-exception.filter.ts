@@ -23,8 +23,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         typeof exResponse === 'string'
           ? exResponse
           : (exResponse as any).message || exception.message;
-    } else if (exception instanceof Error) {
-      message = exception.message;
+    }
+
+    if (status >= 500) {
+      console.error('[ERROR]', exception);
+      message = 'Error interno del servidor';
     }
 
     response.status(status).json({

@@ -8,7 +8,6 @@ import {
   onActivityStateChanged,
   onActivityDeleted,
   onResultChanged,
-  onCommentChanged,
   onWorkerChanged,
   onImageChanged,
   removeAllListeners,
@@ -42,10 +41,6 @@ export function useSocket() {
       queryClient.invalidateQueries({ queryKey: ['actividad', data.activityId] });
     };
 
-    const handleCommentChanged = (data: { activityId: number }) => {
-      queryClient.invalidateQueries({ queryKey: ['comentarios', data.activityId] });
-    };
-
     const handleWorkerChanged = (data: { activityId: number }) => {
       queryClient.invalidateQueries({ queryKey: ['actividad', data.activityId] });
       queryClient.invalidateQueries({ queryKey: ['actividades'] });
@@ -60,7 +55,6 @@ export function useSocket() {
     onActivityStateChanged(handleActivityStateChanged);
     onActivityDeleted(handleActivityDeleted);
     onResultChanged(handleResultChanged);
-    onCommentChanged(handleCommentChanged);
     onWorkerChanged(handleWorkerChanged);
     onImageChanged(handleImageChanged);
 

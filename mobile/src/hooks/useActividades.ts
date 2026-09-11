@@ -2,7 +2,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { actividadesApi } from '../api/actividades';
 import { resultadosApi } from '../api/resultados';
 import { historialApi } from '../api/historial';
-import { comentariosApi } from '../api/comentarios';
 import type { Actividad, ActividadDetail, EstadoActividad } from '../types';
 
 interface ActividadesFilters {
@@ -162,47 +161,4 @@ export function useHistorial(actividadId: number) {
   });
 
   return { historial, isLoading };
-}
-
-export function useComentarios(actividadId: number) {
-  const queryClient = useQueryClient();
-
-  const { data: comentarios = [], isLoading } = useQuery({
-    queryKey: ['comentarios', actividadId],
-    queryFn: () => comentariosApi.list(actividadId).then((r) => r.data),
-    enabled: !!actividadId,
-  });
-
-  const addMutation = useMutation({
-    mutationFn: (contenido: string) =>
-      comentariosApi.create(actividadId, { contenido }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['comentarios', actividadId] });
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (comentarioId: number) =>
-      comentariosApi.delete(actividadId, comentarioId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['comentarios', actividadId] });
-    },
-  });
-
-  const addComentario = (contenido: string) => {
-    addMutation.mutate(contenido);
-  };
-
-  const deleteComentario = (comentarioId: number) => {
-    deleteMutation.mutate(comentarioId);
-  };
-
-  return {
-    comentarios,
-    isLoading,
-    addComentario,
-    isAdding: addMutation.isPending,
-    deleteComentario,
-    isDeleting: deleteMutation.isPending,
-  };
 }

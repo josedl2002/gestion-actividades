@@ -1,9 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useActividadDetail } from '../hooks/useActividades';
 import { actividadesApi } from '../api/actividades';
 import WebModal from '../components/web/WebModal';
+import Skeleton from '../components/Skeleton';
 import { COLORS } from '../lib/constants';
 import { webForm, webButton } from '../lib/webStyles';
+import { extractError } from '../lib/errorHandler';
+import { useToast } from '../components/web/Toast';
 
 interface EditActivityScreenProps {
   route?: { params?: { id?: number } };
@@ -13,13 +17,16 @@ interface EditActivityScreenProps {
 export default function EditActivityScreen({ route, onNavigate }: EditActivityScreenProps) {
   const activityId = route?.params?.id || 0;
   const { actividad, isLoading } = useActividadDetail(activityId);
+  const toast = useToast();
+  const queryClient = useQueryClient();
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [ubicacion, setUbicacion] = useState('');
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (actividad) {
@@ -33,37 +40,68 @@ export default function EditActivityScreen({ route, onNavigate }: EditActivitySc
 
   const handleBack = () => onNavigate?.('ActivityDetail', { id: activityId });
 
+  const validate = useCallback(() => {
+    const errs: Record<string, string> = {};
+    if (!titulo.trim()) errs.titulo = 'El título es requerido';
+    if (!fechaInicio) errs.fechaInicio = 'La fecha de inicio es requerida';
+    if (fechaFin && new Date(fechaFin) < new Date(fechaInicio)) {
+      errs.fechaFin = 'La fecha fin no puede ser anterior a la inicio';
+    }
+    return errs;
+  }, [titulo, fechaInicio, fechaFin]);
+
+  const handleBlur = (field: string) => () => {
+    setTouched(prev => ({ ...prev, [field]: true }));
+    const errs = validate();
+    setErrors(prev => ({ ...prev, [field]: errs[field] || '' }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!titulo.trim()) {
-      setError('El título es requerido');
-      return;
-    }
-    if (!fechaInicio) {
-      setError('La fecha de inicio es requerida');
-      return;
-    }
+    const errs = validate();
+    setErrors(errs);
+    setTouched({ titulo: true, fechaInicio: true });
+    if (Object.keys(errs).length > 0) return;
 
     setLoading(true);
-    setError('');
     try {
       await actividadesApi.update(activityId, {
-        titulo,
-        descripcion: descripcion || undefined,
-        ubicacion: ubicacion || undefined,
+        titulo: titulo.trim(),
+        descripcion: descripcion.trim() || undefined,
+        ubicacion: ubicacion.trim() || undefined,
         fecha_inicio: fechaInicio,
         fecha_fin: fechaFin || undefined,
       });
+      toast.success('Actividad actualizada');
+      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+      queryClient.invalidateQueries({ queryKey: ['actividades'] });
       handleBack();
     } catch (err: any) {
-      setError(err.response?.data?.message?.[0] || 'No se pudo actualizar la actividad');
+      const parsed = extractError(err);
+      toast.error(parsed.message);
     } finally {
       setLoading(false);
     }
   };
 
+  const getInputStyle = (field: string): React.CSSProperties => {
+    const base: React.CSSProperties = { ...webForm.input };
+    if (touched[field] && errors[field]) {
+      return { ...base, ...webForm.errorInput };
+    }
+    return base;
+  };
+
   if (isLoading || !actividad) {
-    return <div style={{ textAlign: 'center', padding: 40, color: COLORS.textSecondary }}>Cargando...</div>;
+    return (
+      <div style={{ padding: 20 }}>
+        <Skeleton height={28} width="40%" style={{ marginBottom: 20 }} />
+        <Skeleton height={40} borderRadius={8} style={{ marginBottom: 12 }} />
+        <Skeleton height={80} borderRadius={8} style={{ marginBottom: 12 }} />
+        <Skeleton height={40} borderRadius={8} style={{ marginBottom: 12 }} />
+        <Skeleton height={40} borderRadius={8} />
+      </div>
+    );
   }
 
   return (
@@ -71,10 +109,10 @@ export default function EditActivityScreen({ route, onNavigate }: EditActivitySc
       visible={true}
       title="Editar Actividad"
       onClose={handleBack}
-      maxWidth={520}
+      size="md"
       footer={
         <>
-          <button onClick={handleBack} style={webButton.secondary}>
+          <button onClick={handleBack} style={webButton.secondary} disabled={loading}>
             Cancelar
           </button>
           <button
@@ -82,8 +120,7 @@ export default function EditActivityScreen({ route, onNavigate }: EditActivitySc
             disabled={loading}
             style={{
               ...webButton.primary,
-              opacity: loading ? 0.6 : 1,
-              cursor: loading ? 'not-allowed' : 'pointer',
+              ...(loading ? webButton.disabled : {}),
             }}
           >
             {loading ? 'Guardando...' : 'Guardar Cambios'}
@@ -92,70 +129,72 @@ export default function EditActivityScreen({ route, onNavigate }: EditActivitySc
       }
     >
       <form onSubmit={handleSubmit}>
-        <div style={{ marginBottom: 16 }}>
-          <label style={webForm.label}>Título *</label>
+        <div style={webForm.group}>
+          <label style={webForm.label}>
+            Título<span style={webForm.requiredStar}>*</span>
+          </label>
           <input
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
+            onBlur={handleBlur('titulo')}
             placeholder="Título de la actividad"
-            style={webForm.input}
+            style={getInputStyle('titulo')}
+            autoComplete="off"
           />
+          {touched.titulo && errors.titulo && (
+            <div style={webForm.errorText}>{errors.titulo}</div>
+          )}
         </div>
 
-        <div style={{ marginBottom: 16 }}>
+        <div style={webForm.group}>
           <label style={webForm.label}>Descripción</label>
           <textarea
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
-            placeholder="Descripción"
+            placeholder="Descripción (opcional)"
             style={webForm.textarea}
+            rows={3}
           />
         </div>
 
-        <div style={{ marginBottom: 16 }}>
+        <div style={webForm.group}>
           <label style={webForm.label}>Ubicación</label>
           <input
             value={ubicacion}
             onChange={(e) => setUbicacion(e.target.value)}
             placeholder="Ej: Edificio A, Piso 3"
             style={webForm.input}
+            autoComplete="off"
           />
         </div>
 
-        <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-          <div style={{ flex: 1 }}>
-            <label style={webForm.label}>Fecha inicio *</label>
+        <div style={{ display: 'flex', gap: 12 }}>
+          <div style={{ flex: 1, ...webForm.group }}>
+            <label style={webForm.label}>
+              Fecha inicio<span style={webForm.requiredStar}>*</span>
+            </label>
             <input
               type="date"
               value={fechaInicio}
               onChange={(e) => setFechaInicio(e.target.value)}
-              style={webForm.input}
+              onBlur={handleBlur('fechaInicio')}
+              style={getInputStyle('fechaInicio')}
             />
+            {touched.fechaInicio && errors.fechaInicio && (
+              <div style={webForm.errorText}>{errors.fechaInicio}</div>
+            )}
           </div>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, ...webForm.group }}>
             <label style={webForm.label}>Fecha fin</label>
             <input
               type="date"
               value={fechaFin}
               onChange={(e) => setFechaFin(e.target.value)}
               style={webForm.input}
+              min={fechaInicio || undefined}
             />
           </div>
         </div>
-
-        {error && (
-          <div style={{
-            background: COLORS.errorLight,
-            border: `1px solid ${COLORS.errorBorder}`,
-            borderRadius: 8,
-            padding: 12,
-            marginBottom: 16,
-            color: '#C62828',
-            fontSize: 13,
-          }}>
-            {error}
-          </div>
-        )}
       </form>
     </WebModal>
   );

@@ -1,15 +1,21 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useActividadDetail, useHistorial, useComentarios } from '../hooks/useActividades';
+import { useActividadDetail, useHistorial } from '../hooks/useActividades';
 import { useUsuarios } from '../hooks/useUsuarios';
 import { useImageUpload } from '../hooks/useImageUpload';
+import { imagenesApi } from '../api/imagenes';
 import { useAuth } from '../context/AuthContext';
 import WebModal from '../components/web/WebModal';
+import ConfirmModal from '../components/web/ConfirmModal';
+import Skeleton from '../components/Skeleton';
 import { COLORS, ESTADO_CONFIG, ROL_LABELS } from '../lib/constants';
 import { webForm, webButton } from '../lib/webStyles';
+import { extractError } from '../lib/errorHandler';
+import { useToast } from '../components/web/Toast';
+import { getBaseUrl } from '../api/client';
 import type { EstadoActividad, Resultado } from '../types';
 
-const TABS = ['Resumen', 'Personas', 'Resultados', 'Evidencia', 'Historial', 'Comentarios'] as const;
+const TABS = ['Resumen', 'Personas', 'Resultados', 'Evidencia', 'Historial'] as const;
 
 interface ActivityDetailScreenProps {
   route?: { params?: { id?: number } };
@@ -18,6 +24,7 @@ interface ActivityDetailScreenProps {
 
 export default function ActivityDetailScreen({ route, onNavigate }: ActivityDetailScreenProps) {
   const { user } = useAuth();
+  const toast = useToast();
   const queryClient = useQueryClient();
   const activityId = route?.params?.id || 0;
   const {
@@ -28,10 +35,9 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
     assignWorker, removeWorker,
     deleteActividad, isDeletingActividad,
   } = useActividadDetail(activityId);
-  const { users: allTrabajadores } = useUsuarios({ rol: 'TRABAJADOR' });
+  const { users: allTrabajadores } = useUsuarios({ rol: 'TRABAJADOR', limit: 100 });
   const { upload, isUploading, uploadError, remove: removeImg } = useImageUpload(activityId);
   const { historial } = useHistorial(activityId);
-  const { comentarios, addComentario, isAdding, deleteComentario } = useComentarios(activityId);
 
   const assignWorkerBulk = async (trabajadorIds: number[]) => {
     try {
@@ -54,16 +60,33 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedPreview, setSelectedPreview] = useState<string | null>(null);
   const [uploadErrorLocal, setUploadErrorLocal] = useState<string | null>(null);
-  const [newComment, setNewComment] = useState('');
   const [motivoCambio, setMotivoCambio] = useState('');
   const [showMotivoModal, setShowMotivoModal] = useState(false);
   const [pendingEstado, setPendingEstado] = useState<EstadoActividad | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [selectedWorkers, setSelectedWorkers] = useState<Set<number>>(new Set());
+  const [workerSearch, setWorkerSearch] = useState('');
+  const [editingImgId, setEditingImgId] = useState<number | null>(null);
+  const [editingImgDesc, setEditingImgDesc] = useState('');
+  const [confirmState, setConfirmState] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    variant: 'danger' | 'warning' | 'info';
+    onConfirm: () => void;
+    loading: boolean;
+  }>({ visible: false, title: '', message: '', variant: 'danger', onConfirm: () => {}, loading: false });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (isLoading || !actividad) {
-    return <div style={{ textAlign: 'center', padding: 40, color: COLORS.textSecondary }}>Cargando...</div>;
+    return (
+      <div style={{ padding: 20 }}>
+        <Skeleton height={28} width="40%" style={{ marginBottom: 20 }} />
+        <Skeleton height={200} borderRadius={12} style={{ marginBottom: 16 }} />
+        <Skeleton height={16} width="80%" style={{ marginBottom: 8 }} />
+        <Skeleton height={16} width="60%" />
+      </div>
+    );
   }
 
   const isEncargado = user?.rol === 'ENCARGADO' || user?.rol === 'ADMINISTRADOR';
@@ -93,9 +116,24 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
   };
 
   const handleDeleteResult = (r: Resultado) => {
-    if (window.confirm('¿Eliminar este resultado?')) {
-      deleteResult(r.id);
-    }
+    setConfirmState({
+      visible: true,
+      title: 'Eliminar Resultado',
+      message: '¿Estás seguro de eliminar este resultado? Esta acción no se puede deshacer.',
+      variant: 'danger',
+      loading: false,
+      onConfirm: async () => {
+        setConfirmState(prev => ({ ...prev, loading: true }));
+        try {
+          await deleteResult(r.id);
+          toast.success('Resultado eliminado');
+          setConfirmState(prev => ({ ...prev, visible: false, loading: false }));
+        } catch (err: any) {
+          toast.error(extractError(err).message);
+          setConfirmState(prev => ({ ...prev, loading: false }));
+        }
+      },
+    });
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -144,28 +182,39 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
       setMotivoCambio('');
       setShowMotivoModal(true);
     } else {
-      const { updateEstado } = require('../hooks/useActividades').useActividades();
+      confirmEstadoChangeDirect(newEstado);
     }
   };
 
-  const confirmEstadoChange = () => {
+  const confirmEstadoChangeDirect = async (newEstado: EstadoActividad) => {
+    try {
+      const { actividadesApi } = await import('../api/actividades');
+      await actividadesApi.updateEstado(activityId, newEstado);
+      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+      queryClient.invalidateQueries({ queryKey: ['actividades'] });
+      toast.success('Estado actualizado');
+    } catch (err: any) {
+      toast.error(extractError(err).message);
+    }
+  };
+
+  const confirmEstadoChange = async () => {
     if (!pendingEstado) return;
-    import('../api/actividades').then((m) => {
-      m.actividadesApi.updateEstado(activityId, pendingEstado, motivoCambio || undefined).then(() => {
-        window.location.reload();
-      });
-    });
+    try {
+      const { actividadesApi } = await import('../api/actividades');
+      await actividadesApi.updateEstado(activityId, pendingEstado, motivoCambio || undefined);
+      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+      queryClient.invalidateQueries({ queryKey: ['actividades'] });
+      toast.success('Estado actualizado');
+    } catch (err: any) {
+      toast.error(extractError(err).message);
+    }
     setShowMotivoModal(false);
     setPendingEstado(null);
   };
 
-  const handleAddComment = () => {
-    if (!newComment.trim()) return;
-    addComentario(newComment);
-    setNewComment('');
-  };
-
   const getAvailableStates = (): EstadoActividad[] => {
+    if (actividad.estado === 'COMPLETADA') return [];
     if (user?.rol === 'TRABAJADOR') {
       const flow: Record<string, EstadoActividad[]> = {
         PENDIENTE: ['EN_PROCESO'],
@@ -179,133 +228,134 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
   };
 
   return (
+    <>
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
         <button
           onClick={() => onNavigate?.('Board')}
           style={{
-            background: 'none',
-            border: 'none',
-            fontSize: 18,
-            cursor: 'pointer',
-            padding: '4px 8px',
-            color: COLORS.textSecondary,
+            background: 'none', border: 'none', cursor: 'pointer',
+            padding: '6px 10px', color: '#6B7280', fontSize: 14,
+            borderRadius: 6, transition: 'background 0.15s',
           }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = '#F3F4F6'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
         >
-          ← Volver
+          ←
         </button>
-        <h2 style={{ fontSize: 20, fontWeight: 700, color: COLORS.text, margin: 0, flex: 1 }}>
-          {actividad.titulo}
-        </h2>
+        <div style={{ flex: 1 }}>
+          <h2 style={{ fontSize: 20, fontWeight: 600, color: '#111827', margin: 0 }}>
+            {actividad.titulo}
+          </h2>
+          {actividad.descripcion && (
+            <p style={{ fontSize: 13, color: '#6B7280', margin: '4px 0 0', lineHeight: 1.4 }}>
+              {actividad.descripcion}
+            </p>
+          )}
+        </div>
         {isEncargado && (
-          <button
-            onClick={() => onNavigate?.('EditActivity', { id: activityId })}
-            style={webButton.secondary}
-          >
-            ✏️ Editar
-          </button>
-        )}
-        {isEncargado && (
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            style={{ ...webButton.secondary, color: '#D32F2F', borderColor: '#D32F2F' }}
-            disabled={isDeletingActividad}
-          >
-            🗑️ Eliminar
-          </button>
-        )}
-        {isEncargado && getAvailableStates().length > 0 && (
-          <select
-            value=""
-            onChange={(e) => {
-              if (e.target.value) handleEstadoChange(e.target.value as EstadoActividad);
-            }}
-            style={{
-              ...webForm.input,
-              width: 'auto',
-              padding: '8px 12px',
-              fontSize: 13,
-              cursor: 'pointer',
-            }}
-          >
-            <option value="">Cambiar estado...</option>
-            {getAvailableStates().map((s) => (
-              <option key={s} value={s}>{ESTADO_CONFIG[s]?.label || s}</option>
-            ))}
-          </select>
-        )}
-      </div>
-
-      <div style={{
-        display: 'flex',
-        gap: 0,
-        borderBottom: `2px solid ${COLORS.border}`,
-        marginBottom: 20,
-        overflowX: 'auto',
-      }}>
-        {TABS.map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            style={{
-              padding: '12px 16px',
-              background: 'none',
-              border: 'none',
-              borderBottom: activeTab === tab ? `3px solid ${COLORS.primary}` : '3px solid transparent',
-              color: activeTab === tab ? COLORS.primary : COLORS.textSecondary,
-              fontWeight: activeTab === tab ? 600 : 400,
-              fontSize: 13,
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {tab}
-            {tab === 'Comentarios' && comentarios.length > 0 && (
-              <span style={{
-                marginLeft: 6,
-                background: COLORS.primary,
-                color: '#fff',
-                fontSize: 10,
-                padding: '1px 6px',
-                borderRadius: 10,
-              }}>
-                {comentarios.length}
-              </span>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button
+              onClick={() => onNavigate?.('EditActivity', { id: activityId })}
+              style={webButton.secondary}
+            >
+              Editar
+            </button>
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              style={{ ...webButton.ghost, color: '#DC2626' }}
+              disabled={isDeletingActividad}
+            >
+              Eliminar
+            </button>
+            {getAvailableStates().length > 0 && (
+              <select
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) handleEstadoChange(e.target.value as EstadoActividad);
+                }}
+                style={{
+                  ...webForm.input,
+                  width: 'auto',
+                  padding: '9px 12px',
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
+              >
+                <option value="">Estado...</option>
+                {getAvailableStates().map((s) => (
+                  <option key={s} value={s}>{ESTADO_CONFIG[s]?.label || s}</option>
+                ))}
+              </select>
             )}
-          </button>
-        ))}
+          </div>
+        )}
       </div>
 
-      <div style={{ flex: 1, overflow: 'auto' }}>
-        {activeTab === 'Resumen' && (
-          <div style={{ maxWidth: 600 }}>
-            {[
-              { label: 'Título', value: actividad.titulo },
-              { label: 'Descripción', value: actividad.descripcion || 'Sin descripción' },
-              { label: 'Ubicación', value: actividad.ubicacion || 'Sin ubicación' },
-              { label: 'Fecha inicio', value: new Date(actividad.fecha_inicio).toLocaleDateString() },
-              { label: 'Fecha fin', value: actividad.fecha_fin ? new Date(actividad.fecha_fin).toLocaleDateString() : 'Sin fecha fin' },
-              { label: 'Estado', value: ESTADO_CONFIG[actividad.estado as EstadoActividad]?.label || actividad.estado },
-              { label: 'Encargado', value: `${actividad.encargado.nombre} ${actividad.encargado.apellido}` },
-            ].map((row) => (
-              <div key={row.label} style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                padding: '12px 0',
-                borderBottom: `1px solid ${COLORS.borderLight}`,
-              }}>
-                <span style={{ fontSize: 14, color: COLORS.textSecondary }}>{row.label}</span>
-                <span style={{ fontSize: 14, color: COLORS.text, fontWeight: 500, textAlign: 'right' }}>{row.value}</span>
-              </div>
+      <div style={{ display: 'flex', gap: 24, flex: 1, overflow: 'hidden' }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+          <div style={{
+            display: 'flex', gap: 0, borderBottom: '1px solid #E5E7EB',
+            marginBottom: 20, overflowX: 'auto',
+          }}>
+            {TABS.map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                style={{
+                  padding: '10px 16px',
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: activeTab === tab ? '2px solid #111827' : '2px solid transparent',
+                  color: activeTab === tab ? '#111827' : '#6B7280',
+                  fontWeight: activeTab === tab ? 500 : 400,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  transition: 'all 0.15s',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {tab}
+              </button>
             ))}
+          </div>
+
+          <div style={{ flex: 1, overflow: 'auto' }}>
+        {activeTab === 'Resumen' && (
+          <div style={{ maxWidth: 700 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div style={{ background: '#F9FAFB', borderRadius: 8, padding: 16, border: '1px solid #E5E7EB' }}>
+                <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>Fecha Inicio</div>
+                <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>
+                  {new Date(actividad.fecha_inicio).toLocaleDateString()}
+                </div>
+              </div>
+              <div style={{ background: '#F9FAFB', borderRadius: 8, padding: 16, border: '1px solid #E5E7EB' }}>
+                <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>Fecha Fin</div>
+                <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>
+                  {actividad.fecha_fin ? new Date(actividad.fecha_fin).toLocaleDateString() : 'Sin fecha fin'}
+                </div>
+              </div>
+              <div style={{ background: '#F9FAFB', borderRadius: 8, padding: 16, border: '1px solid #E5E7EB' }}>
+                <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>Ubicación</div>
+                <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>
+                  {actividad.ubicacion || 'Sin ubicación'}
+                </div>
+              </div>
+              <div style={{ background: '#F9FAFB', borderRadius: 8, padding: 16, border: '1px solid #E5E7EB' }}>
+                <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>Encargado</div>
+                <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>
+                  {actividad.encargado.nombre} {actividad.encargado.apellido}
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
         {activeTab === 'Personas' && (
-          <div style={{ maxWidth: 600 }}>
+          <div style={{ maxWidth: 700 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <span style={{ fontSize: 16, fontWeight: 600 }}>
+              <span style={{ fontSize: 15, fontWeight: 500, color: '#111827' }}>
                 Asignados ({actividad.trabajadores?.length || 0})
               </span>
               {isEncargado && (
@@ -316,32 +366,43 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
             </div>
             {(actividad.trabajadores || []).map((t: any) => (
               <div key={t.id} style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: 14,
-                background: '#fff',
-                borderRadius: 8,
-                marginBottom: 8,
-                border: `1px solid ${COLORS.border}`,
+                display: 'flex', alignItems: 'center', gap: 12,
+                padding: 14, background: '#fff', borderRadius: 8,
+                marginBottom: 8, border: '1px solid #E5E7EB',
               }}>
                 <div style={{
-                  width: 40, height: 40, borderRadius: 20,
-                  background: COLORS.primary, color: '#fff',
+                  width: 36, height: 36, borderRadius: 18,
+                  background: '#E5E7EB', color: '#374151',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontWeight: 600, flexShrink: 0,
+                  fontWeight: 500, fontSize: 13, flexShrink: 0,
                 }}>
                   {t.nombre[0]}{t.apellido[0]}
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{t.nombre} {t.apellido}</div>
-                  <div style={{ fontSize: 12, color: COLORS.textSecondary }}>{t.email}</div>
-                  <div style={{ fontSize: 11, color: COLORS.textMuted }}>Asignado por: {t.asignado_por_nombre}</div>
+                  <div style={{ fontWeight: 500, fontSize: 14, color: '#111827' }}>{t.nombre} {t.apellido}</div>
+                  <div style={{ fontSize: 12, color: '#6B7280' }}>{t.email}</div>
                 </div>
                 {isEncargado && (
                   <button
                     onClick={() => {
-                      if (window.confirm(`¿Quitar a ${t.nombre} ${t.apellido}?`)) removeWorker(t.id);
+                      setConfirmState({
+                        visible: true,
+                        title: 'Quitar Trabajador',
+                        message: `¿Quitar a ${t.nombre} ${t.apellido} de esta actividad?`,
+                        variant: 'warning',
+                        loading: false,
+                        onConfirm: async () => {
+                          setConfirmState(prev => ({ ...prev, loading: true }));
+                          try {
+                            await removeWorker(t.id);
+                            toast.success('Trabajador removido');
+                            setConfirmState(prev => ({ ...prev, visible: false, loading: false }));
+                          } catch (err: any) {
+                            toast.error(extractError(err).message);
+                            setConfirmState(prev => ({ ...prev, loading: false }));
+                          }
+                        },
+                      });
                     }}
                     style={{
                       background: COLORS.errorLight, border: 'none', borderRadius: 6,
@@ -518,29 +579,122 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
               )}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
-              {actividad.imagenes?.map((img: any) => (
+              {actividad.imagenes?.map((img: any) => {
+                const isEditing = editingImgId === img.id;
+                return (
                 <div key={img.id} style={{
                   background: '#fff', borderRadius: 8, overflow: 'hidden',
                   border: `1px solid ${COLORS.border}`,
                 }}>
-                  <img src={`http://localhost:3000${img.ruta}`} alt={img.descripcion || 'Evidencia'}
+                  <img src={`${getBaseUrl()}${img.ruta}`} alt={img.descripcion || 'Evidencia'}
                     style={{ width: '100%', height: 140, objectFit: 'cover' }} />
                   <div style={{ padding: 10 }}>
-                    {img.descripcion && (
-                      <div style={{ fontSize: 12, color: '#424242', marginBottom: 4 }}>{img.descripcion}</div>
+                    {isEditing ? (
+                      <div style={{ marginBottom: 6 }}>
+                        <input
+                          value={editingImgDesc}
+                          onChange={(e) => setEditingImgDesc(e.target.value)}
+                          placeholder="Descripción..."
+                          autoFocus
+                          style={{
+                            width: '100%', padding: '6px 8px', fontSize: 12,
+                            border: `1px solid ${COLORS.primary}`, borderRadius: 4,
+                            outline: 'none', boxSizing: 'border-box',
+                          }}
+                          onKeyDown={async (e) => {
+                            if (e.key === 'Enter') {
+                              try {
+                                await imagenesApi.update(img.id, editingImgDesc);
+                                queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+                                toast.success('Descripción actualizada');
+                                setEditingImgId(null);
+                              } catch (err: any) {
+                                toast.error(extractError(err).message);
+                              }
+                            }
+                            if (e.key === 'Escape') setEditingImgId(null);
+                          }}
+                        />
+                        <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+                          <button
+                            onClick={async () => {
+                              try {
+                                await imagenesApi.update(img.id, editingImgDesc);
+                                queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+                                toast.success('Descripción actualizada');
+                                setEditingImgId(null);
+                              } catch (err: any) {
+                                toast.error(extractError(err).message);
+                              }
+                            }}
+                            style={{
+                              background: COLORS.primary, border: 'none', borderRadius: 4,
+                              padding: '3px 10px', color: '#fff', fontSize: 11, fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Guardar
+                          </button>
+                          <button
+                            onClick={() => setEditingImgId(null)}
+                            style={{
+                              background: '#F5F5F5', border: 'none', borderRadius: 4,
+                              padding: '3px 10px', color: COLORS.textSecondary, fontSize: 11,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      img.descripcion && (
+                        <div style={{ fontSize: 12, color: '#424242', marginBottom: 4 }}>{img.descripcion}</div>
+                      )
                     )}
                     <div style={{ fontSize: 11, color: COLORS.textMuted, marginBottom: 4 }}>
                       por {img.subido_por_nombre}
                     </div>
                     {(user?.rol === 'ADMINISTRADOR' || img.subido_por === user?.id) && (
-                      <button onClick={() => { if (window.confirm('¿Eliminar?')) removeImg(img.id); }}
-                        style={{ background: 'none', border: 'none', color: COLORS.error, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
-                        Eliminar
-                      </button>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {!isEditing && (
+                          <button onClick={() => {
+                            setEditingImgId(img.id);
+                            setEditingImgDesc(img.descripcion || '');
+                          }}
+                            style={{ background: 'none', border: 'none', color: COLORS.primary, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
+                            Editar
+                          </button>
+                        )}
+                        <button onClick={() => {
+                          setConfirmState({
+                            visible: true,
+                            title: 'Eliminar Evidencia',
+                            message: '¿Eliminar esta imagen de evidencia?',
+                            variant: 'danger',
+                            loading: false,
+                            onConfirm: async () => {
+                              setConfirmState(prev => ({ ...prev, loading: true }));
+                              try {
+                                await removeImg(img.id);
+                                toast.success('Imagen eliminada');
+                                setConfirmState(prev => ({ ...prev, visible: false, loading: false }));
+                              } catch (err: any) {
+                                toast.error(extractError(err).message);
+                                setConfirmState(prev => ({ ...prev, loading: false }));
+                              }
+                            },
+                          });
+                        }}
+                          style={{ background: 'none', border: 'none', color: COLORS.error, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
+                          Eliminar
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
             {(!actividad.imagenes || actividad.imagenes.length === 0) && (
               <div style={{ textAlign: 'center', padding: 24, color: COLORS.textMuted }}>Sin evidencia fotográfica</div>
@@ -594,107 +748,120 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
           </div>
         )}
 
-        {activeTab === 'Comentarios' && (
-          <div style={{ maxWidth: 600 }}>
+      </div>
+        </div>
+
+      <div style={{
+        width: 280, flexShrink: 0, background: '#fff', borderRadius: 10,
+        border: '1px solid #E5E7EB', padding: 20, alignSelf: 'flex-start',
+        position: 'sticky', top: 0,
+      }}>
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 6 }}>Estado</div>
+          <div style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6,
+            padding: '4px 10px', borderRadius: 6,
+            background: `${ESTADO_CONFIG[actividad.estado as EstadoActividad]?.color}15`,
+            color: ESTADO_CONFIG[actividad.estado as EstadoActividad]?.color,
+            fontSize: 13, fontWeight: 500,
+          }}>
             <div style={{
-              background: '#fff', borderRadius: 8, padding: 16, marginBottom: 16,
-              border: `1px solid ${COLORS.border}`,
-            }}>
-              <textarea
-                placeholder="Escribe un comentario..."
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                style={{ ...webForm.textarea, marginBottom: 8 }}
-              />
-              <button
-                onClick={handleAddComment}
-                disabled={!newComment.trim() || isAdding}
-                style={{
-                  ...webButton.primary, width: '100%',
-                  opacity: !newComment.trim() || isAdding ? 0.6 : 1,
-                  cursor: !newComment.trim() || isAdding ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {isAdding ? 'Enviando...' : 'Enviar Comentario'}
-              </button>
+              width: 6, height: 6, borderRadius: 3,
+              background: ESTADO_CONFIG[actividad.estado as EstadoActividad]?.color,
+            }} />
+            {ESTADO_CONFIG[actividad.estado as EstadoActividad]?.label || actividad.estado}
+          </div>
+        </div>
+
+        {[
+          { label: 'Encargado', value: `${actividad.encargado.nombre} ${actividad.encargado.apellido}` },
+          { label: 'Ubicación', value: actividad.ubicacion || 'Sin ubicación' },
+          { label: 'Inicio', value: new Date(actividad.fecha_inicio).toLocaleDateString() },
+          { label: 'Fin', value: actividad.fecha_fin ? new Date(actividad.fecha_fin).toLocaleDateString() : 'Sin fecha fin' },
+        ].map((item) => (
+          <div key={item.label} style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>{item.label}</div>
+            <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>{item.value}</div>
+          </div>
+        ))}
+
+        {actividad.trabajadores && actividad.trabajadores.length > 0 && (
+          <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #E5E7EB' }}>
+            <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 8 }}>
+              Trabajadores ({actividad.trabajadores.length})
             </div>
-            {comentarios.map((c) => (
-              <div key={c.id} style={{
-                background: '#fff', borderRadius: 8, padding: 14, marginBottom: 8,
-                border: `1px solid ${COLORS.border}`,
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{
-                      width: 28, height: 28, borderRadius: 14,
-                      background: COLORS.primary, color: '#fff',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontWeight: 600, fontSize: 10,
-                    }}>
-                      {c.usuario_nombre.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>{c.usuario_nombre}</div>
-                      <div style={{ fontSize: 11, color: COLORS.textMuted }}>{new Date(c.created_at).toLocaleString()}</div>
-                    </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {actividad.trabajadores.slice(0, 5).map((t: any) => (
+                <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{
+                    width: 24, height: 24, borderRadius: 12,
+                    background: '#E5E7EB', color: '#374151',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: 10, fontWeight: 500, flexShrink: 0,
+                  }}>
+                    {t.nombre[0]}{t.apellido[0]}
                   </div>
-                  {(user?.rol === 'ADMINISTRADOR' || c.usuario_id === user?.id) && (
-                    <button
-                      onClick={() => { if (window.confirm('¿Eliminar comentario?')) deleteComentario(c.id); }}
-                      style={{ background: 'none', border: 'none', color: COLORS.error, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}
-                    >
-                      ✕
-                    </button>
-                  )}
+                  <span style={{ fontSize: 13, color: '#374151' }}>{t.nombre} {t.apellido}</span>
                 </div>
-                <div style={{ fontSize: 14, color: COLORS.text }}>{c.contenido}</div>
-              </div>
-            ))}
-            {comentarios.length === 0 && (
-              <div style={{ textAlign: 'center', padding: 24, color: COLORS.textMuted }}>Sin comentarios</div>
-            )}
+              ))}
+              {actividad.trabajadores.length > 5 && (
+                <div style={{ fontSize: 12, color: '#9CA3AF' }}>
+                  +{actividad.trabajadores.length - 5} más
+                </div>
+              )}
+            </div>
           </div>
         )}
+      </div>
+      </div>
       </div>
 
       <WebModal
         visible={showWorkerModal}
-        title="Agregar Trabajadores"
-        onClose={() => { setShowWorkerModal(false); setSelectedWorkers(new Set()); }}
-        maxWidth={450}
-        footer={
-          selectedWorkers.size > 0 ? (
-            <>
-              <button
-                onClick={() => { setShowWorkerModal(false); setSelectedWorkers(new Set()); }}
-                style={webButton.secondary}
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => {
-                  const ids = Array.from(selectedWorkers);
-                  if (ids.length === 1) {
-                    assignWorker(ids[0]);
-                  } else {
-                    assignWorkerBulk(ids);
-                  }
-                  setShowWorkerModal(false);
-                  setSelectedWorkers(new Set());
-                }}
-                style={webButton.primary}
-              >
-                Asignar {selectedWorkers.size} {selectedWorkers.size === 1 ? 'trabajador' : 'trabajadores'}
-              </button>
-            </>
-          ) : undefined
-        }
+        title={`Agregar Trabajadores${selectedWorkers.size > 0 ? ` (${selectedWorkers.size})` : ''}`}
+        onClose={() => { setShowWorkerModal(false); setSelectedWorkers(new Set()); setWorkerSearch(''); }}
+        size="sm"
       >
-        {availableWorkers.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 20, color: COLORS.textMuted }}>No hay trabajadores disponibles</div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {availableWorkers.map((w: any) => {
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ position: 'relative' }}>
+            <span style={{
+              position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)',
+              color: COLORS.textMuted, fontSize: 13, pointerEvents: 'none',
+            }}>🔍</span>
+            <input
+              type="text"
+              placeholder="Buscar trabajador..."
+              value={workerSearch}
+              onChange={(e) => setWorkerSearch(e.target.value)}
+              autoFocus
+              style={{
+                width: '100%', padding: '8px 12px 8px 32px',
+                border: `1px solid ${COLORS.border}`, borderRadius: 8,
+                fontSize: 13, outline: 'none', boxSizing: 'border-box',
+                transition: 'border-color 0.15s',
+              }}
+            />
+          </div>
+        </div>
+        <div style={{ maxHeight: 320, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {availableWorkers.filter((w: any) => {
+            if (!workerSearch.trim()) return true;
+            const q = workerSearch.toLowerCase();
+            return w.nombre.toLowerCase().includes(q) ||
+              w.apellido.toLowerCase().includes(q) ||
+              w.email.toLowerCase().includes(q);
+          }).length === 0 ? (
+            <div style={{ textAlign: 'center', padding: 20, color: COLORS.textMuted, fontSize: 13 }}>
+              {workerSearch ? 'No se encontraron trabajadores' : 'No hay trabajadores disponibles'}
+            </div>
+          ) : (
+            availableWorkers.filter((w: any) => {
+              if (!workerSearch.trim()) return true;
+              const q = workerSearch.toLowerCase();
+              return w.nombre.toLowerCase().includes(q) ||
+                w.apellido.toLowerCase().includes(q) ||
+                w.email.toLowerCase().includes(q);
+            }).map((w: any) => {
               const isSelected = selectedWorkers.has(w.trabajador_id);
               return (
                 <div
@@ -702,44 +869,69 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                   onClick={() => {
                     setSelectedWorkers(prev => {
                       const next = new Set(prev);
-                      if (next.has(w.trabajador_id)) {
-                        next.delete(w.trabajador_id);
-                      } else {
-                        next.add(w.trabajador_id);
-                      }
+                      if (next.has(w.trabajador_id)) next.delete(w.trabajador_id);
+                      else next.add(w.trabajador_id);
                       return next;
                     });
                   }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 12, padding: 12,
-                    borderRadius: 8, background: isSelected ? '#E3F2FD' : '#FAFAFA',
-                    cursor: 'pointer', transition: 'background 0.15s',
-                    border: isSelected ? `2px solid ${COLORS.primary}` : '2px solid transparent',
+                    display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
+                    borderRadius: 6, cursor: 'pointer', transition: 'background 0.1s',
+                    background: isSelected ? '#E3F2FD' : 'transparent',
+                    border: isSelected ? `1px solid ${COLORS.primary}` : '1px solid transparent',
                   }}
-                  onMouseEnter={(e: React.MouseEvent) => { if (!isSelected) (e.currentTarget as HTMLDivElement).style.background = '#F0F0F0'; }}
-                  onMouseLeave={(e: React.MouseEvent) => { if (!isSelected) (e.currentTarget as HTMLDivElement).style.background = '#FAFAFA'; }}
                 >
                   <input
                     type="checkbox"
                     checked={isSelected}
                     onChange={() => {}}
-                    style={{ width: 18, height: 18, cursor: 'pointer' }}
+                    style={{ width: 16, height: 16, cursor: 'pointer', flexShrink: 0 }}
                   />
                   <div style={{
-                    width: 36, height: 36, borderRadius: 18,
+                    width: 28, height: 28, borderRadius: 14,
                     background: COLORS.primary, color: '#fff',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontWeight: 600, fontSize: 12,
+                    fontWeight: 600, fontSize: 10, flexShrink: 0,
                   }}>
                     {w.nombre[0]}{w.apellido[0]}
                   </div>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>{w.nombre} {w.apellido}</div>
-                    <div style={{ fontSize: 12, color: COLORS.textSecondary }}>{w.email}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {w.nombre} {w.apellido}
+                    </div>
+                    <div style={{ fontSize: 11, color: COLORS.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {w.email}
+                    </div>
                   </div>
                 </div>
               );
-            })}
+            })
+          )}
+        </div>
+        {selectedWorkers.size > 0 && (
+          <div style={{
+            display: 'flex', justifyContent: 'flex-end', gap: 10,
+            marginTop: 12, paddingTop: 12, borderTop: `1px solid ${COLORS.borderLight}`,
+          }}>
+            <button
+              onClick={() => { setShowWorkerModal(false); setSelectedWorkers(new Set()); setWorkerSearch(''); }}
+              style={webButton.secondary}
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={() => {
+                const ids = Array.from(selectedWorkers);
+                if (ids.length === 1) assignWorker(ids[0]);
+                else assignWorkerBulk(ids);
+                setShowWorkerModal(false);
+                setSelectedWorkers(new Set());
+                setWorkerSearch('');
+              }}
+              style={webButton.primary}
+            >
+              Asignar {selectedWorkers.size} {selectedWorkers.size === 1 ? 'trabajador' : 'trabajadores'}
+            </button>
           </div>
         )}
       </WebModal>
@@ -772,34 +964,30 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
         />
       </WebModal>
 
-      <WebModal
+      <ConfirmModal
         visible={showDeleteConfirm}
         title="Eliminar Actividad"
-        onClose={() => setShowDeleteConfirm(false)}
-        maxWidth={400}
-        footer={
-          <>
-            <button onClick={() => setShowDeleteConfirm(false)} style={webButton.secondary}>
-              Cancelar
-            </button>
-            <button
-              onClick={() => {
-                deleteActividad();
-                setShowDeleteConfirm(false);
-                onNavigate?.('Board');
-              }}
-              style={{ ...webButton.primary, background: '#D32F2F' }}
-              disabled={isDeletingActividad}
-            >
-              {isDeletingActividad ? 'Eliminando...' : 'Eliminar'}
-            </button>
-          </>
-        }
-      >
-        <p style={{ fontSize: 14, color: COLORS.text, margin: 0 }}>
-          ¿Estás seguro de eliminar esta actividad? Esta acción no se puede deshacer.
-        </p>
-      </WebModal>
-    </div>
+        message="¿Estás seguro de eliminar esta actividad? Esta acción no se puede deshacer."
+        confirmText="Eliminar"
+        variant="danger"
+        loading={isDeletingActividad}
+        onConfirm={() => {
+          deleteActividad();
+          setShowDeleteConfirm(false);
+          onNavigate?.('Board');
+        }}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
+
+      <ConfirmModal
+        visible={confirmState.visible}
+        title={confirmState.title}
+        message={confirmState.message}
+        variant={confirmState.variant}
+        loading={confirmState.loading}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(prev => ({ ...prev, visible: false, loading: false }))}
+      />
+    </>
   );
 }

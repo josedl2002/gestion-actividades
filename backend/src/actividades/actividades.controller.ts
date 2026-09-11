@@ -66,8 +66,9 @@ export class ActividadesController {
   @Get(':id')
   @Roles('ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR')
   @ApiOperation({ summary: 'Obtener actividad con trabajadores, resultados e imágenes' })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.actividadesService.findOne(id);
+  findOne(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    const user = req.user as any;
+    return this.actividadesService.findOne(id, user.id, user.rol);
   }
 
   @Post()

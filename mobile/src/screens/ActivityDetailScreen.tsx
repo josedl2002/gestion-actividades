@@ -20,11 +20,12 @@ import { resultadosApi } from '../api/resultados';
 import { imagenesApi } from '../api/imagenes';
 import { usuariosApi } from '../api/usuarios';
 import { historialApi, HistorialEntry } from '../api/historial';
-import { comentariosApi, Comentario } from '../api/comentarios';
 import { useAuth } from '../context/AuthContext';
+import { confirm, alert } from '../components/SweetAlertNative';
+import { getBaseUrl } from '../api/client';
 import type { ActividadDetail, Resultado, EstadoActividad } from '../types';
 
-const TABS = ['Resumen', 'Personas', 'Resultados', 'Evidencia', 'Historial', 'Comentarios'] as const;
+const TABS = ['Resumen', 'Personas', 'Resultados', 'Evidencia', 'Historial'] as const;
 
 const ESTADO_CONFIG: Record<string, { label: string; color: string }> = {
   PENDIENTE: { label: 'Pendiente', color: '#FF9800' },
@@ -46,12 +47,14 @@ export default function ActivityDetailScreen() {
   const [editResultText, setEditResultText] = useState('');
   const [editResultObs, setEditResultObs] = useState('');
   const [imgDesc, setImgDesc] = useState('');
+  const [editingImgId, setEditingImgId] = useState<number | null>(null);
+  const [editingImgDesc, setEditingImgDesc] = useState('');
   const [showWorkerModal, setShowWorkerModal] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [newComment, setNewComment] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [selectedWorkers, setSelectedWorkers] = useState<Set<number>>(new Set());
+  const [workerSearch, setWorkerSearch] = useState('');
 
   const { data: actividad, isLoading, refetch } = useQuery({
     queryKey: ['actividad', activityId],
@@ -64,15 +67,9 @@ export default function ActivityDetailScreen() {
     enabled: activeTab === 'Historial',
   });
 
-  const { data: comentarios = [], isLoading: loadingComentarios } = useQuery({
-    queryKey: ['comentarios', activityId],
-    queryFn: () => comentariosApi.list(activityId).then((r) => r.data),
-    enabled: activeTab === 'Comentarios',
-  });
-
   const { data: allTrabajadores = [] } = useQuery({
     queryKey: ['trabajadores'],
-    queryFn: () => usuariosApi.list({ rol: 'TRABAJADOR' }).then((r) => r.data),
+    queryFn: () => usuariosApi.list({ rol: 'TRABAJADOR', limit: 100 }).then((r) => r.data.data ?? r.data),
     enabled: showWorkerModal,
   });
 
@@ -99,21 +96,6 @@ export default function ActivityDetailScreen() {
     mutationFn: (resultadoId: number) => resultadosApi.delete(activityId, resultadoId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
-    },
-  });
-
-  const addCommentMutation = useMutation({
-    mutationFn: (contenido: string) => comentariosApi.create(activityId, { contenido }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['comentarios', activityId] });
-      setNewComment('');
-    },
-  });
-
-  const deleteCommentMutation = useMutation({
-    mutationFn: (comentarioId: number) => comentariosApi.delete(activityId, comentarioId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['comentarios', activityId] });
     },
   });
 
@@ -250,10 +232,9 @@ export default function ActivityDetailScreen() {
             {isEncargado && (
               <TouchableOpacity
                 style={styles.removeBtnWrap}
-                onPress={() => {
-                  if (window.confirm(`¿Quitar a ${t.nombre} ${t.apellido}?`)) {
-                    removeWorkerMutation.mutate(t.id);
-                  }
+                onPress={async () => {
+                  const ok = await confirm({ type: 'danger', title: 'Quitar Trabajador', message: `¿Quitar a ${t.nombre} ${t.apellido}?`, confirmText: 'Quitar' });
+                  if (ok) removeWorkerMutation.mutate(t.id);
                 }}
               >
                 <Text style={styles.removeBtn}>✕</Text>
@@ -267,49 +248,73 @@ export default function ActivityDetailScreen() {
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Agregar Trabajadores</Text>
-                <TouchableOpacity onPress={() => { setShowWorkerModal(false); setSelectedWorkers(new Set()); }}>
+                <Text style={styles.modalTitle}>
+                  Agregar Trabajadores{selectedWorkers.size > 0 ? ` (${selectedWorkers.size})` : ''}
+                </Text>
+                <TouchableOpacity onPress={() => { setShowWorkerModal(false); setSelectedWorkers(new Set()); setWorkerSearch(''); }}>
                   <Text style={styles.modalClose}>✕</Text>
                 </TouchableOpacity>
               </View>
-              {availableWorkers.length === 0 ? (
-                <Text style={styles.emptyText}>No hay trabajadores disponibles</Text>
-              ) : (
-                <FlatList
-                  data={availableWorkers}
-                  keyExtractor={(item: any) => String(item.id)}
-                  renderItem={({ item }: { item: any }) => {
-                    const isSelected = selectedWorkers.has(item.trabajador_id);
-                    return (
-                      <TouchableOpacity
-                        style={[styles.workerSelectRow, isSelected && { backgroundColor: '#E3F2FD', borderColor: '#1565C0' }]}
-                        onPress={() => {
-                          setSelectedWorkers(prev => {
-                            const next = new Set(prev);
-                            if (next.has(item.trabajador_id)) {
-                              next.delete(item.trabajador_id);
-                            } else {
-                              next.add(item.trabajador_id);
-                            }
-                            return next;
-                          });
-                        }}
-                      >
-                        <View style={[styles.workerAvatar, isSelected && { backgroundColor: '#1565C0' }]}>
-                          <Text style={styles.workerAvatarText}>{item.nombre[0]}{item.apellido[0]}</Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.workerName}>{item.nombre} {item.apellido}</Text>
-                          <Text style={styles.workerEmail}>{item.email}</Text>
-                        </View>
-                        <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
-                          {isSelected && <Text style={styles.checkmark}>✓</Text>}
-                        </View>
-                      </TouchableOpacity>
-                    );
+
+              <View style={{ marginBottom: 10 }}>
+                <TextInput
+                  style={{
+                    backgroundColor: '#F5F5F5', borderWidth: 1, borderColor: '#E0E0E0',
+                    borderRadius: 8, padding: 10, fontSize: 14,
                   }}
+                  placeholder="🔍 Buscar trabajador..."
+                  value={workerSearch}
+                  onChangeText={setWorkerSearch}
+                  autoCapitalize="none"
                 />
-              )}
+              </View>
+
+              {(() => {
+                const filtered = availableWorkers.filter((w: any) => {
+                  if (!workerSearch.trim()) return true;
+                  const q = workerSearch.toLowerCase();
+                  return (w.nombre || '').toLowerCase().includes(q) ||
+                    (w.apellido || '').toLowerCase().includes(q) ||
+                    (w.email || '').toLowerCase().includes(q);
+                });
+                if (filtered.length === 0) {
+                  return <Text style={styles.emptyText}>{workerSearch ? 'No se encontraron trabajadores' : 'No hay trabajadores disponibles'}</Text>;
+                }
+                return (
+                  <FlatList
+                    data={filtered}
+                    keyExtractor={(item: any) => String(item.id)}
+                    renderItem={({ item }: { item: any }) => {
+                      const isSelected = selectedWorkers.has(item.trabajador_id);
+                      return (
+                        <TouchableOpacity
+                          style={[styles.workerSelectRow, isSelected && { backgroundColor: '#E3F2FD', borderColor: '#1565C0' }]}
+                          onPress={() => {
+                            setSelectedWorkers(prev => {
+                              const next = new Set(prev);
+                              if (next.has(item.trabajador_id)) next.delete(item.trabajador_id);
+                              else next.add(item.trabajador_id);
+                              return next;
+                            });
+                          }}
+                        >
+                          <View style={[styles.workerAvatar, { width: 32, height: 32, borderRadius: 16 }, isSelected && { backgroundColor: '#1565C0' }]}>
+                            <Text style={[styles.workerAvatarText, { fontSize: 11 }]}>{item.nombre[0]}{item.apellido[0]}</Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.workerName, { fontSize: 14 }]}>{item.nombre} {item.apellido}</Text>
+                            <Text style={[styles.workerEmail, { fontSize: 11 }]}>{item.email}</Text>
+                          </View>
+                          <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
+                            {isSelected && <Text style={styles.checkmark}>✓</Text>}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    }}
+                  />
+                );
+              })()}
+
               {assignError && (
                 <View style={{ backgroundColor: '#FFEBEE', borderRadius: 8, padding: 12, marginTop: 8 }}>
                   <Text style={{ color: '#D32F2F', fontSize: 13 }}>{assignError}</Text>
@@ -318,7 +323,10 @@ export default function ActivityDetailScreen() {
               {selectedWorkers.size > 0 && (
                 <TouchableOpacity
                   style={[styles.submitBtn, { marginTop: 12 }]}
-                  onPress={() => assignBulkMutation.mutate(Array.from(selectedWorkers))}
+                  onPress={() => {
+                    assignBulkMutation.mutate(Array.from(selectedWorkers));
+                    setWorkerSearch('');
+                  }}
                   disabled={assignBulkMutation.isPending}
                 >
                   {assignBulkMutation.isPending ? (
@@ -424,8 +432,9 @@ export default function ActivityDetailScreen() {
                 }}>
                   <Text style={{ color: '#1565C0', fontSize: 12, fontWeight: '600' }}>Editar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => {
-                  if (window.confirm('¿Eliminar resultado?')) deleteResultMutation.mutate(r.id);
+                <TouchableOpacity onPress={async () => {
+                  const ok = await confirm({ type: 'danger', title: 'Eliminar Resultado', message: '¿Eliminar resultado?', confirmText: 'Eliminar' });
+                  if (ok) deleteResultMutation.mutate(r.id);
                 }}>
                   <Text style={{ color: '#F44336', fontSize: 12, fontWeight: '600' }}>Eliminar</Text>
                 </TouchableOpacity>
@@ -462,20 +471,72 @@ export default function ActivityDetailScreen() {
         data={actividad.imagenes || []}
         numColumns={2}
         keyExtractor={(item: any) => String(item.id)}
-        renderItem={({ item }: { item: any }) => (
+        renderItem={({ item }: { item: any }) => {
+          const isEditing = editingImgId === item.id;
+          return (
           <View style={styles.imgCard}>
-            <Image source={{ uri: `http://localhost:3000${item.ruta}` }} style={styles.imgThumb} />
-            {item.descripcion && <Text style={styles.imgDesc}>{item.descripcion}</Text>}
+            <Image source={{ uri: `${getBaseUrl()}${item.ruta}` }} style={styles.imgThumb} />
+            {isEditing ? (
+              <View style={{ marginTop: 4 }}>
+                <TextInput
+                  style={{
+                    backgroundColor: '#F5F5F5', borderWidth: 1, borderColor: '#1565C0',
+                    borderRadius: 4, padding: 6, fontSize: 12,
+                  }}
+                  value={editingImgDesc}
+                  onChangeText={setEditingImgDesc}
+                  placeholder="Descripción..."
+                  autoFocus
+                />
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#1565C0', borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 }}
+                    onPress={async () => {
+                      try {
+                        await imagenesApi.update(item.id, editingImgDesc);
+                        queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+                        alert({ type: 'success', title: 'Descripción actualizada' });
+                        setEditingImgId(null);
+                      } catch (err: any) {
+                        alert({ type: 'error', title: 'Error', message: err.response?.data?.message?.[0] || 'Error al guardar' });
+                      }
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '600' }}>Guardar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#F5F5F5', borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 }}
+                    onPress={() => setEditingImgId(null)}
+                  >
+                    <Text style={{ color: '#757575', fontSize: 11 }}>Cancelar</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              item.descripcion && <Text style={styles.imgDesc}>{item.descripcion}</Text>
+            )}
             <Text style={styles.imgMeta}>por {item.subido_por_nombre}</Text>
             {(user?.rol === 'ADMINISTRADOR' || item.subido_por === user?.id) && (
-              <TouchableOpacity onPress={() => {
-                if (window.confirm('¿Eliminar imagen?')) removeImgMutation.mutate(item.id);
-              }}>
-                <Text style={styles.removeBtn}>Eliminar</Text>
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {!isEditing && (
+                  <TouchableOpacity onPress={() => {
+                    setEditingImgId(item.id);
+                    setEditingImgDesc(item.descripcion || '');
+                  }}>
+                    <Text style={{ color: '#1565C0', fontSize: 12, fontWeight: '600' }}>Editar</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity onPress={async () => {
+                  const ok = await confirm({ type: 'danger', title: 'Eliminar Evidencia', message: '¿Eliminar imagen?', confirmText: 'Eliminar' });
+                  if (ok) removeImgMutation.mutate(item.id);
+                }}>
+                  <Text style={styles.removeBtn}>Eliminar</Text>
+                </TouchableOpacity>
+              </View>
             )}
           </View>
-        )}
+          );
+        }}
         ListEmptyComponent={<Text style={styles.emptyText}>Sin evidencia fotográfica</Text>}
       />
     </View>
@@ -519,65 +580,6 @@ export default function ActivityDetailScreen() {
     </View>
   );
 
-  const renderComentarios = () => (
-    <View style={styles.tabContent}>
-      <View style={styles.addForm}>
-        <TextInput
-          style={styles.input}
-          placeholder="Escribe un comentario..."
-          value={newComment}
-          onChangeText={setNewComment}
-          multiline
-        />
-        <TouchableOpacity
-          style={[styles.submitBtn, (!newComment.trim() || addCommentMutation.isPending) && styles.submitBtnDisabled]}
-          onPress={() => {
-            if (!newComment.trim()) return;
-            addCommentMutation.mutate(newComment);
-          }}
-          disabled={!newComment.trim() || addCommentMutation.isPending}
-        >
-          {addCommentMutation.isPending ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.submitBtnText}>Enviar Comentario</Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {loadingComentarios ? (
-        <ActivityIndicator size="small" color="#1565C0" />
-      ) : comentarios.map((c: Comentario) => (
-        <View key={c.id} style={styles.resultCard}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.workerAvatar, { width: 28, height: 28, borderRadius: 14 }]}>
-                <Text style={[styles.workerAvatarText, { fontSize: 10 }]}>
-                  {c.usuario_nombre.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
-                </Text>
-              </View>
-              <View>
-                <Text style={{ fontWeight: '600', fontSize: 13 }}>{c.usuario_nombre}</Text>
-                <Text style={{ fontSize: 11, color: '#9E9E9E' }}>{new Date(c.created_at).toLocaleString()}</Text>
-              </View>
-            </View>
-            {(user?.rol === 'ADMINISTRADOR' || c.usuario_id === user?.id) && (
-              <TouchableOpacity onPress={() => {
-                if (window.confirm('¿Eliminar comentario?')) deleteCommentMutation.mutate(c.id);
-              }}>
-                <Text style={{ color: '#F44336', fontSize: 14 }}>✕</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          <Text style={{ fontSize: 14 }}>{c.contenido}</Text>
-        </View>
-      ))}
-      {comentarios.length === 0 && !loadingComentarios && (
-        <Text style={styles.emptyText}>Sin comentarios</Text>
-      )}
-    </View>
-  );
-
   return (
     <View style={styles.container}>
       <ScrollView
@@ -593,7 +595,6 @@ export default function ActivityDetailScreen() {
           >
             <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
               {tab}
-              {tab === 'Comentarios' && comentarios.length > 0 ? ` (${comentarios.length})` : ''}
             </Text>
           </TouchableOpacity>
         ))}
@@ -607,7 +608,6 @@ export default function ActivityDetailScreen() {
         {activeTab === 'Resultados' && renderResultados()}
         {activeTab === 'Evidencia' && renderEvidencia()}
         {activeTab === 'Historial' && renderHistorial()}
-        {activeTab === 'Comentarios' && renderComentarios()}
       </ScrollView>
 
       <Modal visible={showDeleteConfirm} transparent animationType="fade">

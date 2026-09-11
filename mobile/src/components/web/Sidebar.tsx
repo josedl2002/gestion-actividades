@@ -1,5 +1,6 @@
 import React from 'react';
 import { webLayout, webSidebarItem } from '../../lib/webStyles';
+import Icon from '../Icon';
 import type { User } from '../../types';
 
 interface SidebarProps {
@@ -12,12 +13,12 @@ interface SidebarProps {
 }
 
 const menuItems = [
-  { key: 'Board', icon: '📋', label: 'Tablero', roles: ['ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR'] },
-  { key: 'Users', icon: '👥', label: 'Usuarios', roles: ['ADMINISTRADOR'] },
+  { key: 'Board', icon: 'clipboard-outline' as const, label: 'Tablero', roles: ['ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR'] },
+  { key: 'Users', icon: 'people-outline' as const, label: 'Usuarios', roles: ['ADMINISTRADOR'] },
 ];
 
 const moreItems = [
-  { key: 'logout', icon: '🚪', label: 'Salir' },
+  { key: 'logout', icon: 'log-out-outline' as const, label: 'Salir' },
 ];
 
 export default function Sidebar({ user, currentScreen, onNavigate, onLogout, collapsed, onToggleCollapse }: SidebarProps) {
@@ -34,33 +35,43 @@ export default function Sidebar({ user, currentScreen, onNavigate, onLogout, col
         display: 'flex',
         alignItems: 'center',
         justifyContent: collapsed ? 'center' : 'space-between',
-        padding: collapsed ? '16px 0' : '16px',
-        borderBottom: '1px solid rgba(255,255,255,0.1)',
-        minHeight: 56,
+        padding: collapsed ? '20px 0' : '20px 20px',
+        borderBottom: '1px solid #1F2937',
+        minHeight: 64,
       }}>
         {!collapsed && (
-          <span style={{ fontSize: 15, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap' }}>
-            Gestión Actividades
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{
+              width: 32, height: 32, borderRadius: 8,
+              background: '#374151',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <Icon name="clipboard-outline" size={16} color="#F9FAFB" />
+            </div>
+            <span style={{ fontSize: 14, fontWeight: 600, color: '#F9FAFB', whiteSpace: 'nowrap' }}>
+              Gestión Actividades
+            </span>
+          </div>
         )}
         <button
           onClick={onToggleCollapse}
           style={{
             background: 'none',
             border: 'none',
-            color: 'rgba(255,255,255,0.7)',
+            color: '#6B7280',
             fontSize: 18,
             cursor: 'pointer',
             padding: '4px 8px',
-            borderRadius: 4,
+            borderRadius: 6,
+            transition: 'color 0.15s',
           }}
           title={collapsed ? 'Expandir' : 'Colapsar'}
         >
-          {collapsed ? '»' : '«'}
+          <Icon name={collapsed ? 'chevron-forward' : 'chevron-back'} size={16} color="#6B7280" />
         </button>
       </div>
 
-      <nav style={{ flex: 1, padding: '8px 0', display: 'flex', flexDirection: 'column' }}>
+      <nav style={{ flex: 1, padding: '12px 0', display: 'flex', flexDirection: 'column' }}>
         {filteredItems.map((item) => (
           <button
             key={item.key}
@@ -68,22 +79,24 @@ export default function Sidebar({ user, currentScreen, onNavigate, onLogout, col
             onClick={() => onNavigate(item.key)}
             title={collapsed ? item.label : undefined}
           >
-            <span style={webSidebarItem.icon}>{item.icon}</span>
+            <span style={webSidebarItem.icon}>
+              <Icon name={item.icon} size={18} color="currentColor" />
+            </span>
             {!collapsed && <span style={webSidebarItem.label}>{item.label}</span>}
           </button>
         ))}
       </nav>
 
-      <div style={{ padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+      <div style={{ padding: '8px 0', borderTop: '1px solid #1F2937' }}>
         {!collapsed && (
           <div style={{
-            padding: '8px 16px',
+            padding: '12px 20px',
             marginBottom: 4,
           }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: '#F9FAFB' }}>
               {user.nombre} {user.apellido}
             </div>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>
+            <div style={{ fontSize: 11, color: '#6B7280', marginTop: 2 }}>
               {user.rol}
             </div>
           </div>
@@ -95,7 +108,9 @@ export default function Sidebar({ user, currentScreen, onNavigate, onLogout, col
             onClick={item.key === 'logout' ? onLogout : () => onNavigate(item.key)}
             title={collapsed ? item.label : undefined}
           >
-            <span style={webSidebarItem.icon}>{item.icon}</span>
+            <span style={webSidebarItem.icon}>
+              <Icon name={item.icon} size={18} color="currentColor" />
+            </span>
             {!collapsed && <span style={webSidebarItem.label}>{item.label}</span>}
           </button>
         ))}

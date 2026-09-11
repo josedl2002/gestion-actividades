@@ -1,8 +1,9 @@
 import { api } from './client';
-import type { User, Trabajador } from '../types';
+import type { User, Trabajador, PaginatedResponse } from '../types';
 
 export const usuariosApi = {
-  list: (params?: { rol?: string }) => api.get<User[]>('/usuarios', { params }),
+  list: (params?: { rol?: string; search?: string; page?: number; limit?: number }) =>
+    api.get<PaginatedResponse<User>>('/usuarios', { params }),
 
   getOne: (id: number) => api.get<User>(`/usuarios/${id}`),
 

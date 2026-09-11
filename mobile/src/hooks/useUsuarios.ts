@@ -2,13 +2,18 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { usuariosApi } from '../api/usuarios';
 import type { User } from '../types';
 
-export function useUsuarios(params?: { rol?: string }) {
+export function useUsuarios(params?: { rol?: string; search?: string; page?: number; limit?: number }) {
   const queryClient = useQueryClient();
 
-  const { data: users = [], isLoading } = useQuery({
+  const { data: response, isLoading } = useQuery({
     queryKey: ['usuarios', params],
     queryFn: () => usuariosApi.list(params).then((r) => r.data),
   });
+
+  const users = response?.data || [];
+  const total = response?.total || 0;
+  const totalPages = response?.totalPages || 0;
+  const page = response?.page || 1;
 
   const createMutation = useMutation({
     mutationFn: (data: { nombre: string; apellido: string; email: string; password: string; rol: string }) =>
@@ -44,6 +49,9 @@ export function useUsuarios(params?: { rol?: string }) {
 
   return {
     users,
+    total,
+    totalPages,
+    page,
     isLoading,
     create,
     isCreating: createMutation.isPending,

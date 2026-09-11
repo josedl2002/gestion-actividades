@@ -26,10 +26,23 @@ export class UsuariosController {
 
   @Get()
   @Roles('ADMINISTRADOR', 'ENCARGADO')
-  @ApiOperation({ summary: 'Listar usuarios (ADMIN ve todos, ENCARGADO ve trabajadores)' })
+  @ApiOperation({ summary: 'Listar usuarios paginados (ADMIN ve todos, ENCARGADO ve trabajadores)' })
   @ApiQuery({ name: 'rol', required: false })
-  findAll(@Query('rol') rol?: string) {
-    return this.usuariosService.findAll(rol);
+  @ApiQuery({ name: 'search', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  findAll(
+    @Query('rol') rol?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.usuariosService.findAll({
+      rol,
+      search,
+      page: page ? parseInt(page) : undefined,
+      limit: limit ? parseInt(limit) : undefined,
+    });
   }
 
   @Get(':id')

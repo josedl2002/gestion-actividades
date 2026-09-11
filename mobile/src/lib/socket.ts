@@ -66,11 +66,6 @@ export interface ResultChangedEvent {
   action: 'created' | 'updated' | 'deleted';
 }
 
-export interface CommentChangedEvent {
-  activityId: number;
-  action: 'created' | 'deleted';
-}
-
 export interface WorkerChangedEvent {
   activityId: number;
   action: 'assigned' | 'removed';
@@ -101,10 +96,6 @@ export function onActivityDeleted(callback: (data: ActivityDeletedEvent) => void
 
 export function onResultChanged(callback: (data: ResultChangedEvent) => void): void {
   getSocket().on('result:changed', callback);
-}
-
-export function onCommentChanged(callback: (data: CommentChangedEvent) => void): void {
-  getSocket().on('comment:changed', callback);
 }
 
 export function onWorkerChanged(callback: (data: WorkerChangedEvent) => void): void {

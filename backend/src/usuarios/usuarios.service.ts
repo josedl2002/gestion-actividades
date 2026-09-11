@@ -7,35 +7,60 @@ import { CreateUsuarioDto, UpdateUsuarioDto } from './dto/usuario.dto';
 export class UsuariosService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll(rol?: string) {
+  async findAll(filters?: { rol?: string; search?: string; page?: number; limit?: number }) {
+    const page = filters?.page || 1;
+    const limit = filters?.limit || 20;
+    const skip = (page - 1) * limit;
     const where: any = {};
-    if (rol) where.rol = rol;
-    const users = await this.prisma.usuarios.findMany({
-      where,
-      select: {
-        id: true,
-        nombre: true,
-        apellido: true,
-        email: true,
-        rol: true,
-        activo: true,
-        created_at: true,
-        updated_at: true,
-        trabajadores: { select: { id: true } },
-      },
-      orderBy: { created_at: 'desc' },
-    });
-    return users.map((u) => ({
-      id: Number(u.id),
-      nombre: u.nombre,
-      apellido: u.apellido,
-      email: u.email,
-      rol: u.rol,
-      activo: u.activo,
-      created_at: u.created_at,
-      updated_at: u.updated_at,
-      trabajador_id: u.trabajadores ? Number(u.trabajadores.id) : null,
-    })) as any[];
+
+    if (filters?.rol) where.rol = filters.rol;
+
+    if (filters?.search) {
+      where.OR = [
+        { nombre: { contains: filters.search, mode: 'insensitive' } },
+        { apellido: { contains: filters.search, mode: 'insensitive' } },
+        { email: { contains: filters.search, mode: 'insensitive' } },
+      ];
+    }
+
+    const [users, total] = await Promise.all([
+      this.prisma.usuarios.findMany({
+        where,
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          email: true,
+          rol: true,
+          activo: true,
+          created_at: true,
+          updated_at: true,
+          trabajadores: { select: { id: true } },
+        },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.usuarios.count({ where }),
+    ]);
+
+    return {
+      data: users.map((u) => ({
+        id: Number(u.id),
+        nombre: u.nombre,
+        apellido: u.apellido,
+        email: u.email,
+        rol: u.rol,
+        activo: u.activo,
+        created_at: u.created_at,
+        updated_at: u.updated_at,
+        trabajador_id: u.trabajadores ? Number(u.trabajadores.id) : null,
+      })),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findOne(id: number) {
@@ -84,6 +109,18 @@ export class UsuariosService {
         updated_at: true,
       },
     });
+
+    if (dto.rol === 'TRABAJADOR') {
+      await this.prisma.trabajadores.create({
+        data: {
+          usuario_id: BigInt(user.id),
+          nombre: user.nombre,
+          apellido: user.apellido,
+          email: user.email,
+        },
+      });
+    }
+
     return { ...user, id: Number(user.id) };
   }
 
@@ -119,6 +156,23 @@ export class UsuariosService {
         updated_at: true,
       },
     });
+
+    if (user.rol === 'TRABAJADOR') {
+      const trabajador = await this.prisma.trabajadores.findFirst({
+        where: { usuario_id: BigInt(id) },
+      });
+      if (trabajador) {
+        await this.prisma.trabajadores.update({
+          where: { id: trabajador.id },
+          data: {
+            ...(dto.nombre !== undefined && { nombre: dto.nombre }),
+            ...(dto.apellido !== undefined && { apellido: dto.apellido }),
+            ...(dto.email !== undefined && { email: dto.email }),
+          },
+        });
+      }
+    }
+
     return { ...user, id: Number(user.id) };
   }
 
