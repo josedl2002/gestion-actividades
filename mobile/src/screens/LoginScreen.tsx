@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
+import { COLORS } from '../lib/constants';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -102,7 +103,7 @@ export default function LoginScreen() {
           <TextInput
             style={[styles.input, touched.email && emailError ? styles.inputError : null]}
             placeholder="tu@email.com"
-            placeholderTextColor="#9E9E9E"
+            placeholderTextColor={COLORS.textMuted}
             value={email}
             onChangeText={handleEmailChange}
             onBlur={() => handleBlur('email')}
@@ -119,7 +120,7 @@ export default function LoginScreen() {
           <TextInput
             style={[styles.input, touched.password && passwordError ? styles.inputError : null]}
             placeholder="Mínimo 6 caracteres"
-            placeholderTextColor="#9E9E9E"
+            placeholderTextColor={COLORS.textMuted}
             value={password}
             onChangeText={handlePasswordChange}
             onBlur={() => handleBlur('password')}
@@ -142,7 +143,7 @@ export default function LoginScreen() {
             disabled={!isFormValid || loading}
           >
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={COLORS.surface} />
             ) : (
               <Text style={styles.buttonText}>Iniciar Sesión</Text>
             )}
@@ -161,59 +162,59 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#1565C0' },
+  container: { flex: 1, backgroundColor: COLORS.primary },
   scrollContent: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderRadius: 12,
     padding: 28,
     elevation: 8,
-    shadowColor: '#000',
+    shadowColor: COLORS.text,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
   },
-  title: { fontSize: 26, fontWeight: 'bold', color: '#1565C0', textAlign: 'center', marginBottom: 6 },
-  subtitle: { fontSize: 15, color: '#757575', textAlign: 'center', marginBottom: 28 },
-  label: { fontSize: 13, fontWeight: '600', color: '#424242', marginBottom: 6, marginTop: 4 },
+  title: { fontSize: 26, fontWeight: 'bold', color: COLORS.primary, textAlign: 'center', marginBottom: 6 },
+  subtitle: { fontSize: 15, color: COLORS.textSecondary, textAlign: 'center', marginBottom: 28 },
+  label: { fontSize: 13, fontWeight: '600', color: COLORS.textDark, marginBottom: 6, marginTop: 4 },
   input: {
     borderWidth: 1.5,
-    borderColor: '#E0E0E0',
+    borderColor: COLORS.border,
     borderRadius: 8,
     padding: 13,
     fontSize: 16,
-    color: '#212121',
-    backgroundColor: '#FAFAFA',
+    color: COLORS.text,
+    backgroundColor: COLORS.background,
   },
   inputError: {
-    borderColor: '#F44336',
-    backgroundColor: '#FFF8F8',
+    borderColor: COLORS.error,
+    backgroundColor: COLORS.errorLight,
   },
-  errorText: { color: '#F44336', fontSize: 12, marginTop: 4, marginBottom: 4 },
+  errorText: { color: COLORS.error, fontSize: 12, marginTop: 4, marginBottom: 4 },
   serverErrorBox: {
-    backgroundColor: '#FFEBEE',
+    backgroundColor: COLORS.errorLight,
     borderRadius: 8,
     padding: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#FFCDD2',
+    borderColor: COLORS.errorBorder,
   },
-  serverErrorText: { color: '#C62828', fontSize: 13, textAlign: 'center' },
+  serverErrorText: { color: COLORS.error, fontSize: 13, textAlign: 'center' },
   button: {
-    backgroundColor: '#1565C0',
+    backgroundColor: COLORS.primary,
     borderRadius: 8,
     padding: 15,
     alignItems: 'center',
     marginTop: 16,
   },
-  buttonDisabled: { backgroundColor: '#BBDEFB', opacity: 0.8 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  buttonDisabled: { backgroundColor: COLORS.primaryLight, opacity: 0.8 },
+  buttonText: { color: COLORS.surface, fontSize: 16, fontWeight: '600' },
   hintBox: {
     marginTop: 24,
     padding: 12,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: COLORS.background,
     borderRadius: 8,
   },
-  hintTitle: { fontSize: 12, fontWeight: '600', color: '#757575', marginBottom: 4 },
-  hintText: { fontSize: 11, color: '#9E9E9E', lineHeight: 18 },
+  hintTitle: { fontSize: 12, fontWeight: '600', color: COLORS.textSecondary, marginBottom: 4 },
+  hintText: { fontSize: 11, color: COLORS.textMuted, lineHeight: 18 },
 });

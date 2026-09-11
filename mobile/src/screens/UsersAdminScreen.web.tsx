@@ -3,19 +3,52 @@ import { useUsuarios } from '../hooks/useUsuarios';
 import WebModal from '../components/web/WebModal';
 import ConfirmModal from '../components/web/ConfirmModal';
 import Skeleton from '../components/Skeleton';
-import { COLORS, ROL_CONFIG } from '../lib/constants';
-import { webForm, webButton } from '../lib/webStyles';
+import { COLORS, ROL_CONFIG, TYPOGRAPHY, SPACE, RADIUS, TRANSITION } from '../lib/constants';
+import { webForm, webButton, webTable } from '../lib/webStyles';
 import { extractError } from '../lib/errorHandler';
 import { useToast } from '../components/web/Toast';
 import { useDebounce } from '../hooks/useDebounce';
+import { useResponsive } from '../hooks/useResponsive';
+import Icon from '../components/Icon';
 import type { User } from '../types';
 
 const ROLES = ['ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR'] as const;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PAGE_SIZE = 10;
 
+const actionBtnBase: React.CSSProperties = {
+  background: 'transparent',
+  borderRadius: RADIUS.md,
+  padding: `${SPACE[1] + 1}px ${SPACE[3]}px`,
+  fontWeight: 500,
+  fontSize: TYPOGRAPHY.sm,
+  cursor: 'pointer',
+  transition: `background ${TRANSITION.fast}`,
+  border: 'none',
+  minHeight: 32,
+};
+
+const editBtn: React.CSSProperties = {
+  ...actionBtnBase,
+  color: COLORS.textDark,
+  border: `1px solid ${COLORS.border}`,
+};
+
+const deactivateBtn: React.CSSProperties = {
+  ...actionBtnBase,
+  color: COLORS.error,
+  border: `1px solid ${COLORS.errorBorder}`,
+};
+
+const activateBtn: React.CSSProperties = {
+  ...actionBtnBase,
+  color: COLORS.success,
+  border: `1px solid ${COLORS.successBorder}`,
+};
+
 export default function UsersAdminScreen() {
   const toast = useToast();
+  const { isMobile } = useResponsive();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
@@ -116,13 +149,183 @@ export default function UsersAdminScreen() {
     setPage(1);
   };
 
+  const handleActivate = async (u: User) => {
+    try {
+      await update(u.id, { activo: true });
+      toast.success('Usuario activado');
+    } catch (err: any) {
+      toast.error(extractError(err).message);
+    }
+  };
+
+  const renderUserCard = (u: User) => {
+    const rolConfig = ROL_CONFIG[u.rol as keyof typeof ROL_CONFIG];
+    return (
+      <div key={u.id} style={{
+        background: COLORS.surface,
+        borderRadius: RADIUS.lg,
+        border: `1px solid ${COLORS.border}`,
+        padding: SPACE[4],
+        marginBottom: SPACE[3],
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], marginBottom: SPACE[3] }}>
+          <div style={{
+            width: 40, height: 40, borderRadius: 20,
+            background: COLORS.primaryLight, color: COLORS.textDark,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: TYPOGRAPHY.sm, fontWeight: 500, flexShrink: 0,
+          }}>
+            {(u.nombre?.[0] || '')}{(u.apellido?.[0] || '')}
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 500, fontSize: TYPOGRAPHY.md, color: COLORS.text }}>
+              {u.nombre} {u.apellido}
+            </div>
+            <div style={{ fontSize: TYPOGRAPHY.sm, color: COLORS.textSecondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {u.email}
+            </div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], marginBottom: SPACE[3] }}>
+          <span style={{
+            padding: `2px ${SPACE[2]}px`, borderRadius: RADIUS.md, fontSize: TYPOGRAPHY.xs, fontWeight: 500,
+            color: rolConfig?.color || COLORS.textSecondary,
+            background: rolConfig?.bg || COLORS.borderLight,
+          }}>
+            {rolConfig?.label || u.rol}
+          </span>
+          <span style={{
+            padding: `2px ${SPACE[2]}px`, borderRadius: RADIUS.md, fontSize: TYPOGRAPHY.xs, fontWeight: 500,
+            color: u.activo ? COLORS.success : COLORS.error,
+            background: u.activo ? COLORS.successLight : COLORS.errorLight,
+          }}>
+            {u.activo ? 'Activo' : 'Inactivo'}
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: SPACE[2], flexWrap: 'wrap' }}>
+          <button onClick={() => openEdit(u)} style={editBtn}>
+            Editar
+          </button>
+          {u.activo ? (
+            <button onClick={() => setDeleteTarget(u)} style={deactivateBtn}>
+              Desactivar
+            </button>
+          ) : (
+            <button onClick={() => handleActivate(u)} style={activateBtn}>
+              Activar
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderSkeleton = () => (
+    <div style={{ background: COLORS.surface, borderRadius: RADIUS.xl, border: `1px solid ${COLORS.border}`, padding: SPACE[4] }}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <div key={i} style={{ display: 'flex', gap: SPACE[4], padding: `${SPACE[3] + 2}px 0`, borderBottom: i < 5 ? `1px solid ${COLORS.borderLight}` : 'none' }}>
+          <Skeleton width={40} height={16} />
+          <Skeleton width="25%" height={16} />
+          <Skeleton width="30%" height={16} />
+          <Skeleton width={80} height={16} />
+        </div>
+      ))}
+    </div>
+  );
+
+  const renderTable = () => (
+    <div style={{
+      background: COLORS.surface, borderRadius: RADIUS.xl, border: `1px solid ${COLORS.border}`,
+      overflow: 'hidden', flex: 1,
+    }}>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: isMobile ? 600 : '100%' }}>
+          <thead>
+            <tr style={{ borderBottom: `1px solid ${COLORS.border}` }}>
+              <th style={webTable.header}>Nombre</th>
+              <th style={webTable.header}>Email</th>
+              <th style={webTable.header}>Rol</th>
+              <th style={webTable.header}>Estado</th>
+              <th style={{ ...webTable.header, textAlign: 'center' }}>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((u, idx) => {
+              const rolConfig = ROL_CONFIG[u.rol as keyof typeof ROL_CONFIG];
+              return (
+                <tr key={u.id} style={{
+                  ...webTable.row,
+                  ...(idx % 2 === 0 ? webTable.rowEven : webTable.rowOdd),
+                }}>
+                  <td style={webTable.cell}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2] + 2 }}>
+                      <div style={{
+                        width: 32, height: 32, borderRadius: 16,
+                        background: COLORS.primaryLight, color: COLORS.textDark,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: TYPOGRAPHY.xs, fontWeight: 500, flexShrink: 0,
+                      }}>
+                        {(u.nombre?.[0] || '')}{(u.apellido?.[0] || '')}
+                      </div>
+                      <span style={{ fontWeight: 500, fontSize: TYPOGRAPHY.md }}>{u.nombre} {u.apellido}</span>
+                    </div>
+                  </td>
+                  <td style={{ ...webTable.cell, color: COLORS.textSecondary }}>{u.email}</td>
+                  <td style={webTable.cell}>
+                    <span style={{
+                      padding: `2px ${SPACE[2]}px`, borderRadius: RADIUS.md, fontSize: TYPOGRAPHY.sm, fontWeight: 500,
+                      color: rolConfig?.color || COLORS.textSecondary,
+                      background: rolConfig?.bg || COLORS.borderLight,
+                    }}>
+                      {rolConfig?.label || u.rol}
+                    </span>
+                  </td>
+                  <td style={webTable.cell}>
+                    <span style={{
+                      padding: `2px ${SPACE[2]}px`, borderRadius: RADIUS.md, fontSize: TYPOGRAPHY.sm, fontWeight: 500,
+                      color: u.activo ? COLORS.success : COLORS.error,
+                      background: u.activo ? COLORS.successLight : COLORS.errorLight,
+                    }}>
+                      {u.activo ? 'Activo' : 'Inactivo'}
+                    </span>
+                  </td>
+                  <td style={{ ...webTable.cell, textAlign: 'center' }}>
+                    <div style={{ display: 'flex', gap: SPACE[1] + 2, justifyContent: 'center' }}>
+                      <button onClick={() => openEdit(u)} style={editBtn}>
+                        Editar
+                      </button>
+                      {u.activo ? (
+                        <button onClick={() => setDeleteTarget(u)} style={deactivateBtn}>
+                          Desactivar
+                        </button>
+                      ) : (
+                        <button onClick={() => handleActivate(u)} style={activateBtn}>
+                          Activar
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {users.length === 0 && (
+        <div style={{ textAlign: 'center', padding: SPACE[8], color: COLORS.textMuted }}>
+          {search ? 'No se encontraron usuarios' : 'No hay usuarios registrados'}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        marginBottom: 20, gap: 12, flexWrap: 'wrap',
+        marginBottom: SPACE[5], gap: SPACE[3], flexWrap: 'wrap',
       }}>
-        <div style={{ fontSize: 18, fontWeight: 600, color: '#111827' }}>
+        <div style={{ fontSize: TYPOGRAPHY.xl, fontWeight: 600, color: COLORS.text }}>
           Administrar Usuarios
         </div>
         <button onClick={() => { resetForm(); setShowForm(true); }} style={webButton.primary}>
@@ -130,159 +333,69 @@ export default function UsersAdminScreen() {
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16, alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: 1, maxWidth: 360 }}>
+      <div style={{ display: 'flex', gap: SPACE[3], marginBottom: SPACE[4], alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: isMobile ? '100%' : 200, maxWidth: 360 }}>
           <span style={{
-            position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-            color: '#9CA3AF', fontSize: 14, pointerEvents: 'none',
-          }}>🔍</span>
+            position: 'absolute', left: SPACE[3], top: '50%', transform: 'translateY(-50%)',
+            pointerEvents: 'none', display: 'flex', alignItems: 'center',
+          }}>
+            <Icon name="search" size={16} color={COLORS.textMuted} />
+          </span>
           <input
             type="text"
-            placeholder="Buscar por nombre, apellido o email..."
+            placeholder="Buscar..."
             value={search}
             onChange={(e) => handleSearchChange(e.target.value)}
             style={{ ...webForm.input, paddingLeft: 36, width: '100%' }}
           />
         </div>
-        <div style={{ fontSize: 13, color: '#6B7280', whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: TYPOGRAPHY.base, color: COLORS.textSecondary, whiteSpace: 'nowrap' }}>
           {total} usuario{total !== 1 ? 's' : ''}
         </div>
       </div>
 
       {isLoading ? (
-        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E5E7EB', padding: 16 }}>
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} style={{ display: 'flex', gap: 16, padding: '14px 0', borderBottom: i < 5 ? '1px solid #F3F4F6' : 'none' }}>
-              <Skeleton width={40} height={16} />
-              <Skeleton width="25%" height={16} />
-              <Skeleton width="30%" height={16} />
-              <Skeleton width={80} height={16} />
-            </div>
-          ))}
-        </div>
+        renderSkeleton()
       ) : (
         <>
-          <div style={{
-            background: '#fff', borderRadius: 10, border: '1px solid #E5E7EB',
-            overflow: 'hidden', flex: 1,
-          }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid #E5E7EB' }}>
-                  <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 500, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>#</th>
-                  <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 500, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Nombre</th>
-                  <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 500, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Email</th>
-                  <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 500, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Rol</th>
-                  <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 500, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Estado</th>
-                  <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: 12, fontWeight: 500, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u, idx) => {
-                  const rolConfig = ROL_CONFIG[u.rol as keyof typeof ROL_CONFIG];
-                  return (
-                    <tr key={u.id} style={{
-                      borderBottom: '1px solid #F3F4F6',
-                      background: idx % 2 === 0 ? '#fff' : '#F9FAFB',
-                    }}>
-                      <td style={{ padding: '14px 16px', fontSize: 13, color: '#9CA3AF' }}>{u.id}</td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <div style={{
-                            width: 32, height: 32, borderRadius: 16,
-                            background: '#E5E7EB', color: '#374151',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: 11, fontWeight: 500, flexShrink: 0,
-                          }}>
-                            {u.nombre[0]}{u.apellido[0]}
-                          </div>
-                          <span style={{ fontWeight: 500, fontSize: 14, color: '#111827' }}>{u.nombre} {u.apellido}</span>
-                        </div>
-                      </td>
-                      <td style={{ padding: '14px 16px', fontSize: 13, color: '#6B7280' }}>{u.email}</td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <span style={{
-                          padding: '3px 10px', borderRadius: 6, fontSize: 12, fontWeight: 500,
-                          color: rolConfig?.color || '#6B7280',
-                          background: rolConfig?.bg || '#F3F4F6',
-                        }}>
-                          {rolConfig?.label || u.rol}
-                        </span>
-                      </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <span style={{
-                          padding: '3px 10px', borderRadius: 6, fontSize: 12, fontWeight: 500,
-                          color: u.activo ? '#059669' : '#DC2626',
-                          background: u.activo ? '#D1FAE5' : '#FEF2F2',
-                        }}>
-                          {u.activo ? 'Activo' : 'Inactivo'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                        <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
-                          <button
-                            onClick={() => openEdit(u)}
-                            style={{
-                              background: 'transparent', border: '1px solid #E5E7EB', borderRadius: 6,
-                              padding: '5px 12px', color: '#374151', fontWeight: 500,
-                              fontSize: 12, cursor: 'pointer', transition: 'all 0.15s',
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.background = '#F3F4F6'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-                          >
-                            Editar
-                          </button>
-                          <button
-                            onClick={() => setDeleteTarget(u)}
-                            style={{
-                              background: 'transparent', border: '1px solid #FECACA', borderRadius: 6,
-                              padding: '5px 12px', color: '#DC2626', fontWeight: 500,
-                              fontSize: 12, cursor: 'pointer', transition: 'all 0.15s',
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.background = '#FEF2F2'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-                          >
-                            {u.activo ? 'Desactivar' : 'Inactivo'}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {users.length === 0 && (
-              <div style={{ textAlign: 'center', padding: 40, color: '#9CA3AF' }}>
-                {search ? 'No se encontraron usuarios' : 'No hay usuarios registrados'}
-              </div>
-            )}
-          </div>
+          {isMobile ? (
+            <div style={{ flex: 1, overflow: 'auto' }}>
+              {users.map(renderUserCard)}
+              {users.length === 0 && (
+                <div style={{ textAlign: 'center', padding: SPACE[8], color: COLORS.textMuted }}>
+                  {search ? 'No se encontraron usuarios' : 'No hay usuarios registrados'}
+                </div>
+              )}
+            </div>
+          ) : (
+            renderTable()
+          )}
 
           {totalPages > 1 && (
             <div style={{
               display: 'flex', justifyContent: 'center', alignItems: 'center',
-              gap: 8, marginTop: 16, paddingBottom: 8,
+              gap: SPACE[2], marginTop: SPACE[4], paddingBottom: SPACE[2],
             }}>
               <button
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1}
                 style={{
-                  ...webButton.secondary, padding: '6px 14px', fontSize: 13,
+                  ...webButton.secondary, padding: `${SPACE[1] + 2}px ${SPACE[3] + 2}px`, fontSize: TYPOGRAPHY.base,
                   ...(page === 1 ? webButton.disabled : {}),
                 }}
               >
                 ← Anterior
               </button>
-              <div style={{ display: 'flex', gap: 4, alignItems: 'center', fontSize: 13, color: '#6B7280' }}>
-                <span style={{ color: '#111827', fontWeight: 500 }}>{page}</span>
+              <div style={{ display: 'flex', gap: SPACE[1], alignItems: 'center', fontSize: TYPOGRAPHY.base, color: COLORS.textSecondary }}>
+                <span style={{ color: COLORS.text, fontWeight: 500 }}>{page}</span>
                 <span>de</span>
-                <span style={{ color: '#111827', fontWeight: 500 }}>{totalPages}</span>
+                <span style={{ color: COLORS.text, fontWeight: 500 }}>{totalPages}</span>
               </div>
               <button
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
                 style={{
-                  ...webButton.secondary, padding: '6px 14px', fontSize: 13,
+                  ...webButton.secondary, padding: `${SPACE[1] + 2}px ${SPACE[3] + 2}px`, fontSize: TYPOGRAPHY.base,
                   ...(page >= totalPages ? webButton.disabled : {}),
                 }}
               >
@@ -380,19 +493,21 @@ export default function UsersAdminScreen() {
 
           <div style={webForm.group}>
             <label style={webForm.label}>Rol</label>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: SPACE[2] }}>
               {ROLES.map((r) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() => setRol(r)}
+                  role="radio"
+                  aria-checked={rol === r}
                   style={{
-                    flex: 1, padding: '10px',
-                    border: `1px solid ${rol === r ? '#111827' : '#E5E7EB'}`,
-                    borderRadius: 8, background: rol === r ? '#111827' : '#fff',
-                    color: rol === r ? '#fff' : '#374151',
-                    fontWeight: rol === r ? 500 : 400, fontSize: 12,
-                    cursor: 'pointer', transition: 'all 0.15s',
+                    flex: 1, padding: `${SPACE[2] + 2}px`,
+                    border: `1px solid ${rol === r ? COLORS.primary : COLORS.border}`,
+                    borderRadius: RADIUS.lg, background: rol === r ? COLORS.primary : COLORS.surface,
+                    color: rol === r ? COLORS.surface : COLORS.textDark,
+                    fontWeight: rol === r ? 500 : 400, fontSize: TYPOGRAPHY.sm,
+                    cursor: 'pointer', transition: `all ${TRANSITION.fast}`,
                   }}
                 >
                   {r}

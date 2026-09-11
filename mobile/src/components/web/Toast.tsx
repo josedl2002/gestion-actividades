@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
-import { COLORS } from '../../lib/constants';
+import { COLORS, ALERT_COLORS } from '../../lib/constants';
 
 type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -24,10 +24,10 @@ const ToastContext = createContext<ToastContextType>({
 });
 
 const TYPE_CONFIG: Record<ToastType, { color: string; bg: string; icon: string }> = {
-  success: { color: '#4CAF50', bg: '#E8F5E9', icon: '✓' },
-  error: { color: '#F44336', bg: '#FFEBEE', icon: '✕' },
-  warning: { color: '#FF9800', bg: '#FFF3E0', icon: '!' },
-  info: { color: '#2196F3', bg: '#E3F2FD', icon: 'i' },
+  success: { color: ALERT_COLORS.success.color, bg: ALERT_COLORS.success.bg, icon: ALERT_COLORS.success.icon },
+  error: { color: ALERT_COLORS.error.color, bg: ALERT_COLORS.error.bg, icon: ALERT_COLORS.error.icon },
+  warning: { color: ALERT_COLORS.warning.color, bg: ALERT_COLORS.warning.bg, icon: ALERT_COLORS.warning.icon },
+  info: { color: ALERT_COLORS.info.color, bg: ALERT_COLORS.info.bg, icon: ALERT_COLORS.info.icon },
 };
 
 let toastId = 0;
@@ -134,7 +134,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     gap: 10,
     padding: '12px 36px 12px 12px',
-    background: '#fff',
+    background: COLORS.surface,
     borderRadius: 10,
     boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
     pointerEvents: 'auto',

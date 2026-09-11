@@ -19,20 +19,16 @@ import { actividadesApi } from '../api/actividades';
 import { resultadosApi } from '../api/resultados';
 import { imagenesApi } from '../api/imagenes';
 import { usuariosApi } from '../api/usuarios';
-import { historialApi, HistorialEntry } from '../api/historial';
+import { historialApi } from '../api/historial';
+import type { HistorialEntry } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { confirm, alert } from '../components/SweetAlertNative';
 import { getBaseUrl } from '../api/client';
+import { ESTADO_CONFIG, COLORS } from '../lib/constants';
+import Icon from '../components/Icon';
 import type { ActividadDetail, Resultado, EstadoActividad } from '../types';
 
 const TABS = ['Resumen', 'Personas', 'Resultados', 'Evidencia', 'Historial'] as const;
-
-const ESTADO_CONFIG: Record<string, { label: string; color: string }> = {
-  PENDIENTE: { label: 'Pendiente', color: '#FF9800' },
-  EN_PROCESO: { label: 'En Proceso', color: '#2196F3' },
-  COMPLETADA: { label: 'Completada', color: '#4CAF50' },
-  CANCELADA: { label: 'Cancelada', color: '#F44336' },
-};
 
 export default function ActivityDetailScreen() {
   const route = useRoute<any>();
@@ -180,7 +176,7 @@ export default function ActivityDetailScreen() {
   };
 
   if (isLoading || !actividad) {
-    return <ActivityIndicator size="large" color="#1565C0" style={{ flex: 1, justifyContent: 'center' }} />;
+    return <ActivityIndicator size="large" color={COLORS.primary} style={{ flex: 1, justifyContent: 'center' }} />;
   }
 
   const isEncargado = user?.rol === 'ENCARGADO' || user?.rol === 'ADMINISTRADOR';
@@ -198,7 +194,7 @@ export default function ActivityDetailScreen() {
       <InfoRow label="Encargado" value={`${actividad.encargado.nombre} ${actividad.encargado.apellido}`} />
       {isEncargado && (
         <TouchableOpacity
-          style={[styles.submitBtn, { backgroundColor: '#F44336', marginTop: 16 }]}
+          style={[styles.submitBtn, { backgroundColor: COLORS.error, marginTop: 16 }]}
           onPress={() => setShowDeleteConfirm(true)}
         >
           <Text style={styles.submitBtnText}>Eliminar Actividad</Text>
@@ -259,10 +255,10 @@ export default function ActivityDetailScreen() {
               <View style={{ marginBottom: 10 }}>
                 <TextInput
                   style={{
-                    backgroundColor: '#F5F5F5', borderWidth: 1, borderColor: '#E0E0E0',
+                    backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.border,
                     borderRadius: 8, padding: 10, fontSize: 14,
                   }}
-                  placeholder="🔍 Buscar trabajador..."
+                  placeholder="Buscar trabajador..."
                   value={workerSearch}
                   onChangeText={setWorkerSearch}
                   autoCapitalize="none"
@@ -288,7 +284,7 @@ export default function ActivityDetailScreen() {
                       const isSelected = selectedWorkers.has(item.trabajador_id);
                       return (
                         <TouchableOpacity
-                          style={[styles.workerSelectRow, isSelected && { backgroundColor: '#E3F2FD', borderColor: '#1565C0' }]}
+                          style={[styles.workerSelectRow, isSelected && { backgroundColor: COLORS.primaryLight, borderColor: COLORS.primary }]}
                           onPress={() => {
                             setSelectedWorkers(prev => {
                               const next = new Set(prev);
@@ -298,7 +294,7 @@ export default function ActivityDetailScreen() {
                             });
                           }}
                         >
-                          <View style={[styles.workerAvatar, { width: 32, height: 32, borderRadius: 16 }, isSelected && { backgroundColor: '#1565C0' }]}>
+                          <View style={[styles.workerAvatar, { width: 32, height: 32, borderRadius: 16 }, isSelected && { backgroundColor: COLORS.primary }]}>
                             <Text style={[styles.workerAvatarText, { fontSize: 11 }]}>{item.nombre[0]}{item.apellido[0]}</Text>
                           </View>
                           <View style={{ flex: 1 }}>
@@ -316,8 +312,8 @@ export default function ActivityDetailScreen() {
               })()}
 
               {assignError && (
-                <View style={{ backgroundColor: '#FFEBEE', borderRadius: 8, padding: 12, marginTop: 8 }}>
-                  <Text style={{ color: '#D32F2F', fontSize: 13 }}>{assignError}</Text>
+                <View style={{ backgroundColor: COLORS.errorLight, borderRadius: 8, padding: 12, marginTop: 8 }}>
+                  <Text style={{ color: COLORS.error, fontSize: 13 }}>{assignError}</Text>
                 </View>
               )}
               {selectedWorkers.size > 0 && (
@@ -330,7 +326,7 @@ export default function ActivityDetailScreen() {
                   disabled={assignBulkMutation.isPending}
                 >
                   {assignBulkMutation.isPending ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={COLORS.surface} />
                   ) : (
                     <Text style={styles.submitBtnText}>
                       Asignar {selectedWorkers.size} {selectedWorkers.size === 1 ? 'trabajador' : 'trabajadores'}
@@ -371,7 +367,7 @@ export default function ActivityDetailScreen() {
           disabled={!newResult.trim() || resultMutation.isPending}
         >
           {resultMutation.isPending ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={COLORS.surface} />
           ) : (
             <Text style={styles.submitBtnText}>Agregar Resultado</Text>
           )}
@@ -408,7 +404,7 @@ export default function ActivityDetailScreen() {
               <Text style={styles.submitBtnText}>Guardar</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.submitBtn, { flex: 1, backgroundColor: '#9E9E9E' }]}
+                style={[styles.submitBtn, { flex: 1, backgroundColor: COLORS.textMuted }]}
               onPress={() => setEditingResult(null)}
             >
               <Text style={styles.submitBtnText}>Cancelar</Text>
@@ -430,13 +426,13 @@ export default function ActivityDetailScreen() {
                   setEditResultText(r.resultado);
                   setEditResultObs(r.observacion || '');
                 }}>
-                  <Text style={{ color: '#1565C0', fontSize: 12, fontWeight: '600' }}>Editar</Text>
+                    <Text style={{ color: COLORS.primary, fontSize: 12, fontWeight: '600' }}>Editar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={async () => {
                   const ok = await confirm({ type: 'danger', title: 'Eliminar Resultado', message: '¿Eliminar resultado?', confirmText: 'Eliminar' });
                   if (ok) deleteResultMutation.mutate(r.id);
                 }}>
-                  <Text style={{ color: '#F44336', fontSize: 12, fontWeight: '600' }}>Eliminar</Text>
+                  <Text style={{ color: COLORS.error, fontSize: 12, fontWeight: '600' }}>Eliminar</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -457,14 +453,17 @@ export default function ActivityDetailScreen() {
         disabled={uploadMutation.isPending}
       >
         {uploadMutation.isPending ? (
-          <ActivityIndicator color="#1565C0" />
+          <ActivityIndicator color={COLORS.primary} />
         ) : (
-          <Text style={styles.uploadBtnText}>📷 Tomar/Subir Foto</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="camera" size={16} color={COLORS.surface} />
+            <Text style={styles.uploadBtnText}>Tomar/Subir Foto</Text>
+          </View>
         )}
       </TouchableOpacity>
       {uploadError && (
-        <View style={{ backgroundColor: '#FFEBEE', borderRadius: 8, padding: 12, marginBottom: 8 }}>
-          <Text style={{ color: '#D32F2F', fontSize: 13 }}>{uploadError}</Text>
+        <View style={{ backgroundColor: COLORS.errorLight, borderRadius: 8, padding: 12, marginBottom: 8 }}>
+          <Text style={{ color: COLORS.error, fontSize: 13 }}>{uploadError}</Text>
         </View>
       )}
       <FlatList
@@ -480,7 +479,7 @@ export default function ActivityDetailScreen() {
               <View style={{ marginTop: 4 }}>
                 <TextInput
                   style={{
-                    backgroundColor: '#F5F5F5', borderWidth: 1, borderColor: '#1565C0',
+                    backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.primary,
                     borderRadius: 4, padding: 6, fontSize: 12,
                   }}
                   value={editingImgDesc}
@@ -490,7 +489,7 @@ export default function ActivityDetailScreen() {
                 />
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
                   <TouchableOpacity
-                    style={{ backgroundColor: '#1565C0', borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 }}
+                    style={{ backgroundColor: COLORS.primary, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 }}
                     onPress={async () => {
                       try {
                         await imagenesApi.update(item.id, editingImgDesc);
@@ -502,13 +501,13 @@ export default function ActivityDetailScreen() {
                       }
                     }}
                   >
-                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '600' }}>Guardar</Text>
+                    <Text style={{ color: COLORS.surface, fontSize: 11, fontWeight: '600' }}>Guardar</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={{ backgroundColor: '#F5F5F5', borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 }}
+                    style={{ backgroundColor: COLORS.background, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 }}
                     onPress={() => setEditingImgId(null)}
                   >
-                    <Text style={{ color: '#757575', fontSize: 11 }}>Cancelar</Text>
+                    <Text style={{ color: COLORS.textSecondary, fontSize: 11 }}>Cancelar</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -523,7 +522,7 @@ export default function ActivityDetailScreen() {
                     setEditingImgId(item.id);
                     setEditingImgDesc(item.descripcion || '');
                   }}>
-                    <Text style={{ color: '#1565C0', fontSize: 12, fontWeight: '600' }}>Editar</Text>
+                  <Text style={{ color: COLORS.primary, fontSize: 12, fontWeight: '600' }}>Editar</Text>
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity onPress={async () => {
@@ -545,7 +544,7 @@ export default function ActivityDetailScreen() {
   const renderHistorial = () => (
     <View style={styles.tabContent}>
       {loadingHistorial ? (
-        <ActivityIndicator size="small" color="#1565C0" />
+        <ActivityIndicator size="small" color={COLORS.primary} />
       ) : historial.length === 0 ? (
         <Text style={styles.emptyText}>Sin cambios registrados</Text>
       ) : (
@@ -559,16 +558,16 @@ export default function ActivityDetailScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.workerName}>
                 {h.usuario_nombre} cambió de{' '}
-                <Text style={{ color: ESTADO_CONFIG[h.estado_anterior]?.color }}>
-                  {ESTADO_CONFIG[h.estado_anterior]?.label || h.estado_anterior}
+                <Text style={{ color: (ESTADO_CONFIG as any)[h.estado_anterior]?.color }}>
+                  {(ESTADO_CONFIG as any)[h.estado_anterior]?.label || h.estado_anterior}
                 </Text>
                 {' '}a{' '}
-                <Text style={{ color: ESTADO_CONFIG[h.estado_nuevo]?.color }}>
-                  {ESTADO_CONFIG[h.estado_nuevo]?.label || h.estado_nuevo}
+                <Text style={{ color: (ESTADO_CONFIG as any)[h.estado_nuevo]?.color }}>
+                  {(ESTADO_CONFIG as any)[h.estado_nuevo]?.label || h.estado_nuevo}
                 </Text>
               </Text>
               {h.motivo && (
-                <Text style={{ fontSize: 13, color: '#757575', fontStyle: 'italic', marginTop: 4 }}>
+                <Text style={{ fontSize: 13, color: COLORS.textSecondary, fontStyle: 'italic', marginTop: 4 }}>
                   Motivo: {h.motivo}
                 </Text>
               )}
@@ -614,18 +613,18 @@ export default function ActivityDetailScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { margin: 20, marginTop: 'auto', marginBottom: 'auto' }]}>
             <Text style={styles.modalTitle}>Eliminar Actividad</Text>
-            <Text style={{ fontSize: 14, color: '#757575', marginBottom: 20 }}>
+            <Text style={{ fontSize: 14, color: COLORS.textSecondary, marginBottom: 20 }}>
               ¿Estás seguro de eliminar esta actividad? Esta acción no se puede deshacer.
             </Text>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <TouchableOpacity
-                style={[styles.submitBtn, { flex: 1, backgroundColor: '#9E9E9E' }]}
+              style={[styles.submitBtn, { flex: 1, backgroundColor: COLORS.textMuted }]}
                 onPress={() => setShowDeleteConfirm(false)}
               >
                 <Text style={styles.submitBtnText}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.submitBtn, { flex: 1, backgroundColor: '#F44336' }]}
+                style={[styles.submitBtn, { flex: 1, backgroundColor: COLORS.error }]}
                 onPress={() => {
                   deleteActividadMutation.mutate();
                   setShowDeleteConfirm(false);
@@ -633,7 +632,7 @@ export default function ActivityDetailScreen() {
                 disabled={deleteActividadMutation.isPending}
               >
                 {deleteActividadMutation.isPending ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={COLORS.surface} />
                 ) : (
                   <Text style={styles.submitBtnText}>Eliminar</Text>
                 )}
@@ -656,35 +655,35 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F5F5' },
+  container: { flex: 1, backgroundColor: COLORS.background },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#E0E0E0',
+    borderBottomColor: COLORS.border,
   },
   tab: { paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center' },
-  tabActive: { borderBottomWidth: 3, borderBottomColor: '#1565C0' },
-  tabText: { fontSize: 13, color: '#757575' },
-  tabTextActive: { color: '#1565C0', fontWeight: '600' },
+  tabActive: { borderBottomWidth: 3, borderBottomColor: COLORS.primary },
+  tabText: { fontSize: 13, color: COLORS.textSecondary },
+  tabTextActive: { color: COLORS.primary, fontWeight: '600' },
   tabContent: { padding: 16 },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEE',
+    borderBottomColor: COLORS.border,
   },
-  infoLabel: { fontSize: 14, color: '#757575', flex: 1 },
-  infoValue: { fontSize: 14, color: '#212121', flex: 2, textAlign: 'right' },
+  infoLabel: { fontSize: 14, color: COLORS.textSecondary, flex: 1 },
+  infoValue: { fontSize: 14, color: COLORS.text, flex: 2, textAlign: 'right' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#212121' },
-  addBtn: { backgroundColor: '#1565C0', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6 },
-  addBtnText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  sectionTitle: { fontSize: 16, fontWeight: '600', color: COLORS.text },
+  addBtn: { backgroundColor: COLORS.primary, borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6 },
+  addBtnText: { color: COLORS.surface, fontSize: 13, fontWeight: '600' },
   workerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderRadius: 8,
     padding: 12,
     marginBottom: 8,
@@ -694,70 +693,70 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1565C0',
+    backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  workerAvatarText: { color: '#fff', fontWeight: '600' },
+  workerAvatarText: { color: COLORS.surface, fontWeight: '600' },
   workerName: { fontSize: 14, fontWeight: '600' },
-  workerEmail: { fontSize: 12, color: '#757575' },
-  workerMeta: { fontSize: 11, color: '#9E9E9E' },
+  workerEmail: { fontSize: 12, color: COLORS.textSecondary },
+  workerMeta: { fontSize: 11, color: COLORS.textMuted },
   removeBtnWrap: { padding: 8 },
-  removeBtn: { color: '#F44336', fontSize: 18 },
-  addForm: { backgroundColor: '#fff', borderRadius: 8, padding: 12, marginBottom: 16 },
+  removeBtn: { color: COLORS.error, fontSize: 18 },
+  addForm: { backgroundColor: COLORS.surface, borderRadius: 8, padding: 12, marginBottom: 16 },
   input: {
     borderWidth: 1,
-    borderColor: '#E0E0E0',
+    borderColor: COLORS.border,
     borderRadius: 6,
     padding: 10,
     fontSize: 14,
     marginBottom: 8,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: COLORS.background,
   },
   submitBtn: {
-    backgroundColor: '#1565C0',
+    backgroundColor: COLORS.primary,
     borderRadius: 6,
     padding: 12,
     alignItems: 'center',
   },
   submitBtnDisabled: { opacity: 0.6 },
-  submitBtnText: { color: '#fff', fontWeight: '600' },
+  submitBtnText: { color: COLORS.surface, fontWeight: '600' },
   resultCard: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderRadius: 8,
     padding: 12,
     marginBottom: 8,
   },
-  resultText: { fontSize: 14, color: '#212121', marginBottom: 4 },
-  resultObs: { fontSize: 13, color: '#757575', fontStyle: 'italic', marginBottom: 4 },
-  resultMeta: { fontSize: 11, color: '#9E9E9E' },
+  resultText: { fontSize: 14, color: COLORS.text, marginBottom: 4 },
+  resultObs: { fontSize: 13, color: COLORS.textSecondary, fontStyle: 'italic', marginBottom: 4 },
+  resultMeta: { fontSize: 11, color: COLORS.textMuted },
   uploadBtn: {
-    backgroundColor: '#E3F2FD',
+    backgroundColor: COLORS.primaryLight,
     borderRadius: 8,
     padding: 14,
     alignItems: 'center',
     marginBottom: 12,
   },
   uploadBtnDisabled: { opacity: 0.6 },
-  uploadBtnText: { color: '#1565C0', fontWeight: '600' },
+  uploadBtnText: { color: COLORS.primary, fontWeight: '600' },
   imgCard: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderRadius: 8,
     padding: 8,
     margin: 4,
   },
   imgThumb: { width: '100%', height: 120, borderRadius: 4 },
-  imgDesc: { fontSize: 12, color: '#424242', marginTop: 4 },
-  imgMeta: { fontSize: 11, color: '#9E9E9E' },
-  emptyText: { textAlign: 'center', color: '#999', marginTop: 20, fontSize: 14 },
+  imgDesc: { fontSize: 12, color: COLORS.text, marginTop: 4 },
+  imgMeta: { fontSize: 11, color: COLORS.textMuted },
+  emptyText: { textAlign: 'center', color: COLORS.textMuted, marginTop: 20, fontSize: 14 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     maxHeight: '60%',
@@ -770,10 +769,10 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E0E0E0',
+    borderBottomColor: COLORS.border,
   },
-  modalTitle: { fontSize: 18, fontWeight: '600', color: '#212121' },
-  modalClose: { fontSize: 22, color: '#9E9E9E', padding: 4 },
+  modalTitle: { fontSize: 18, fontWeight: '600', color: COLORS.text },
+  modalClose: { fontSize: 22, color: COLORS.textMuted, padding: 4 },
   workerSelectRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -781,7 +780,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginBottom: 4,
     gap: 12,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: COLORS.background,
     borderWidth: 2,
     borderColor: 'transparent',
   },
@@ -790,16 +789,16 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 4,
     borderWidth: 2,
-    borderColor: '#BDBDBD',
+    borderColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
   checkboxChecked: {
-    backgroundColor: '#1565C0',
-    borderColor: '#1565C0',
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   checkmark: {
-    color: '#fff',
+    color: COLORS.surface,
     fontSize: 14,
     fontWeight: '700',
   },

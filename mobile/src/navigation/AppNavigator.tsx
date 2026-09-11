@@ -6,6 +6,7 @@ import { TouchableOpacity } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { confirm } from '../components/SweetAlertNative';
 import LoadingScreen from '../components/LoadingScreen';
+import { COLORS } from '../lib/constants';
 import Icon from '../components/Icon';
 import LoginScreen from '../screens/LoginScreen';
 import BoardScreen from '../screens/BoardScreen';
@@ -34,13 +35,13 @@ function BoardTabs() {
   return (
     <Tab.Navigator
       screenOptions={{
-        tabBarActiveTintColor: '#1565C0',
-        tabBarInactiveTintColor: '#9E9E9E',
-        headerStyle: { backgroundColor: '#1565C0' },
-        headerTintColor: '#fff',
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: COLORS.textMuted,
+        headerStyle: { backgroundColor: COLORS.primary },
+        headerTintColor: COLORS.surface,
         headerRight: () => (
           <TouchableOpacity onPress={handleLogout} style={{ marginRight: 16, paddingVertical: 4, paddingHorizontal: 10 }}>
-            <Icon name="log-out-outline" size={20} color="#fff" />
+            <Icon name="log-out-outline" size={20} color={COLORS.surface} />
           </TouchableOpacity>
         ),
       }}
@@ -86,8 +87,8 @@ export default function AppNavigator() {
               component={ActivityDetailScreen}
               options={{
                 title: 'Detalle de Actividad',
-                headerStyle: { backgroundColor: '#1565C0' },
-                headerTintColor: '#fff',
+                headerStyle: { backgroundColor: COLORS.primary },
+                headerTintColor: COLORS.surface,
               }}
             />
             <Stack.Screen

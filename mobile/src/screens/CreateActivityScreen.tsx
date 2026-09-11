@@ -12,6 +12,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import { actividadesApi } from '../api/actividades';
+import { COLORS } from '../lib/constants';
 import { alert } from '../components/SweetAlertNative';
 
 export default function CreateActivityScreen() {
@@ -86,7 +87,7 @@ export default function CreateActivityScreen() {
           disabled={mutation.isPending}
         >
           {mutation.isPending ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={COLORS.surface} />
           ) : (
             <Text style={styles.submitBtnText}>Crear Actividad</Text>
           )}
@@ -102,11 +103,11 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     margin: 16,
     borderRadius: 16,
     padding: 20,
-    shadowColor: '#000',
+    shadowColor: COLORS.text,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.15,
     shadowRadius: 24,
@@ -122,30 +123,30 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#212121',
+    color: COLORS.text,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeBtnText: {
     fontSize: 16,
-    color: '#757575',
+    color: COLORS.textSecondary,
     fontWeight: '600',
   },
-  label: { fontSize: 13, fontWeight: '600', color: '#424242', marginBottom: 6, marginTop: 12 },
+  label: { fontSize: 13, fontWeight: '600', color: COLORS.textDark, marginBottom: 6, marginTop: 12 },
   input: {
-    backgroundColor: '#FAFAFA',
+    backgroundColor: COLORS.background,
     borderWidth: 1,
-    borderColor: '#E0E0E0',
+    borderColor: COLORS.border,
     borderRadius: 8,
     padding: 12,
     fontSize: 15,
-    color: '#212121',
+    color: COLORS.text,
   },
   textArea: { height: 80, textAlignVertical: 'top' },
   footer: {
@@ -155,25 +156,25 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: COLORS.background,
     borderRadius: 8,
     padding: 14,
     alignItems: 'center',
   },
   cancelBtnText: {
-    color: '#757575',
+    color: COLORS.textSecondary,
     fontSize: 14,
     fontWeight: '600',
   },
   submitBtn: {
     flex: 1,
-    backgroundColor: '#1565C0',
+    backgroundColor: COLORS.primary,
     borderRadius: 8,
     padding: 14,
     alignItems: 'center',
   },
   submitBtnText: {
-    color: '#fff',
+    color: COLORS.surface,
     fontSize: 14,
     fontWeight: '600',
   },

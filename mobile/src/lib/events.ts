@@ -1,7 +1,14 @@
-const AUTH_LOGOUT_EVENT = 'auth:logout';
+type LogoutCallback = () => void;
+
+let logoutCallbacks: LogoutCallback[] = [];
+
+export function onLogout(callback: LogoutCallback): () => void {
+  logoutCallbacks.push(callback);
+  return () => {
+    logoutCallbacks = logoutCallbacks.filter((cb) => cb !== callback);
+  };
+}
 
 export function emitLogout() {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT));
-  }
+  logoutCallbacks.forEach((cb) => cb());
 }

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
-import { COLORS } from '../../lib/constants';
+import { COLORS, ALERT_COLORS } from '../../lib/constants';
 
 type AlertType = 'success' | 'error' | 'warning' | 'info';
 
@@ -29,10 +29,10 @@ const SweetAlertContext = createContext<SweetAlertAPI>({
 });
 
 const TYPE_CONFIG: Record<AlertType, { color: string; bg: string; icon: string }> = {
-  success: { color: '#4CAF50', bg: '#E8F5E9', icon: '✓' },
-  error: { color: '#F44336', bg: '#FFEBEE', icon: '✕' },
-  warning: { color: '#FF9800', bg: '#FFF3E0', icon: '!' },
-  info: { color: '#2196F3', bg: '#E3F2FD', icon: 'i' },
+  success: { color: ALERT_COLORS.success.color, bg: ALERT_COLORS.success.bg, icon: ALERT_COLORS.success.icon },
+  error: { color: ALERT_COLORS.error.color, bg: ALERT_COLORS.error.bg, icon: ALERT_COLORS.error.icon },
+  warning: { color: ALERT_COLORS.warning.color, bg: ALERT_COLORS.warning.bg, icon: ALERT_COLORS.warning.icon },
+  info: { color: ALERT_COLORS.info.color, bg: ALERT_COLORS.info.bg, icon: ALERT_COLORS.info.icon },
 };
 
 const INITIAL_STATE: SweetAlertState = {
@@ -66,7 +66,6 @@ export function SweetAlertProvider({ children }: { children: React.ReactNode }) 
   const alert = useCallback(
     (opts: { type?: AlertType; title: string; message?: string; autoDismiss?: number }) => {
       return new Promise<void>((resolve) => {
-        const autoDismiss = opts.autoDismiss ?? 3000;
         setState({
           visible: true,
           type: opts.type ?? 'info',
@@ -76,18 +75,14 @@ export function SweetAlertProvider({ children }: { children: React.ReactNode }) 
           confirmText: 'Aceptar',
           cancelText: 'Cancelar',
           loading: false,
-          autoDismiss,
+          autoDismiss: null,
           onConfirm: null,
           onCancel: null,
           resolve: null,
         });
-        if (autoDismiss > 0) {
-          if (timerRef.current) clearTimeout(timerRef.current);
-          timerRef.current = setTimeout(() => { close(); resolve(); }, autoDismiss);
-        }
       });
     },
-    [close]
+    []
   );
 
   const confirm = useCallback(
@@ -147,11 +142,6 @@ export function SweetAlertProvider({ children }: { children: React.ReactNode }) 
             </div>
             <h3 style={styles.title}>{state.title}</h3>
             {state.message && <p style={styles.message}>{state.message}</p>}
-            {state.showCancel && (
-              <div style={styles.progressContainer}>
-                <div style={styles.progressBar} />
-              </div>
-            )}
             <div style={styles.buttonRow}>
               {state.showCancel && (
                 <button
@@ -182,7 +172,6 @@ export function SweetAlertProvider({ children }: { children: React.ReactNode }) 
           <style>{`
             @keyframes saFadeIn { from { opacity: 0; } to { opacity: 1; } }
             @keyframes saPopIn { from { opacity: 0; transform: scale(0.8) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-            @keyframes saProgress { from { width: 100%; } to { width: 0%; } }
             @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
           `}</style>
         </div>
@@ -207,7 +196,7 @@ const styles: Record<string, React.CSSProperties> = {
     animation: 'saFadeIn 0.2s ease-out',
   },
   popup: {
-    background: '#fff',
+    background: COLORS.surface,
     borderRadius: 16,
     padding: '32px 28px 24px',
     maxWidth: 380,
@@ -243,20 +232,6 @@ const styles: Record<string, React.CSSProperties> = {
     margin: '0 0 20px',
     lineHeight: 1.5,
   },
-  progressContainer: {
-    width: '100%',
-    height: 3,
-    background: COLORS.borderLight,
-    borderRadius: 2,
-    marginBottom: 20,
-    overflow: 'hidden',
-  },
-  progressBar: {
-    height: '100%',
-    background: COLORS.warning,
-    borderRadius: 2,
-    animation: 'saProgress 3s linear forwards',
-  },
   buttonRow: {
     display: 'flex',
     gap: 10,
@@ -265,7 +240,7 @@ const styles: Record<string, React.CSSProperties> = {
   cancelBtn: {
     flex: 1,
     padding: '10px 16px',
-    background: '#F5F5F5',
+    background: COLORS.background,
     border: 'none',
     borderRadius: 8,
     fontSize: 14,
@@ -281,7 +256,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: 8,
     fontSize: 14,
     fontWeight: 600,
-    color: '#fff',
+    color: COLORS.surface,
     cursor: 'pointer',
     transition: 'opacity 0.15s',
     display: 'flex',
@@ -293,7 +268,7 @@ const styles: Record<string, React.CSSProperties> = {
     width: 18,
     height: 18,
     border: '2px solid rgba(255,255,255,0.3)',
-    borderTopColor: '#fff',
+    borderTopColor: COLORS.surface,
     borderRadius: '50%',
     animation: 'saSpin 0.6s linear infinite',
     display: 'inline-block',

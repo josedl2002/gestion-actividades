@@ -14,7 +14,7 @@ function LoadingScreenWeb({ message }: LoadingScreenProps) {
       flexDirection: 'column',
       justifyContent: 'center',
       alignItems: 'center',
-      background: `linear-gradient(135deg, ${COLORS.primary} 0%, #0D47A1 100%)`,
+      background: `linear-gradient(135deg, ${COLORS.primary} 0%, ${COLORS.primaryDark} 100%)`,
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     }}>
       <div style={{
@@ -32,12 +32,12 @@ function LoadingScreenWeb({ message }: LoadingScreenProps) {
           width: 40,
           height: 40,
           border: '3px solid rgba(255,255,255,0.3)',
-          borderTopColor: '#fff',
+          borderTopColor: COLORS.surface,
           borderRadius: '50%',
           animation: 'spin 1s linear infinite',
         }} />
       </div>
-      <p style={{ color: '#fff', fontSize: 16, margin: 0, opacity: 0.9 }}>
+      <p style={{ color: COLORS.surface, fontSize: 16, margin: 0, opacity: 0.9 }}>
         {message || 'Cargando...'}
       </p>
       <style>{`
@@ -53,7 +53,7 @@ function LoadingScreenMobile({ message }: LoadingScreenProps) {
   return (
     <View style={styles.container}>
       <View style={styles.iconContainer}>
-        <ActivityIndicator color="#fff" size="large" />
+        <ActivityIndicator color={COLORS.surface} size="large" />
       </View>
       <Text style={styles.text}>{message || 'Cargando...'}</Text>
     </View>
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   text: {
-    color: '#fff',
+    color: COLORS.surface,
     fontSize: 16,
     opacity: 0.9,
   },
