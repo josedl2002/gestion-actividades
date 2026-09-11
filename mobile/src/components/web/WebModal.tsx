@@ -112,7 +112,7 @@ const styles: Record<string, React.CSSProperties> = {
     animation: 'modalFadeIn 0.2s ease-out',
   },
   content: {
-    background: '#fff',
+    background: COLORS.surface,
     borderRadius: 12,
     width: '100%',
     maxHeight: 'calc(100vh - 32px)',
@@ -125,7 +125,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: '14px 20px',
+    padding: '12px 16px',
     borderBottom: `1px solid ${COLORS.borderLight}`,
   },
   title: {
@@ -147,13 +147,13 @@ const styles: Record<string, React.CSSProperties> = {
     transition: 'color 0.15s, background 0.15s',
   },
   body: {
-    padding: 20,
+    padding: 16,
   },
   footer: {
     display: 'flex',
     justifyContent: 'flex-end',
     gap: 10,
-    padding: '12px 20px',
+    padding: '10px 16px',
     borderTop: `1px solid ${COLORS.borderLight}`,
   },
 };

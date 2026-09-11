@@ -8,11 +8,12 @@ import { useAuth } from '../context/AuthContext';
 import WebModal from '../components/web/WebModal';
 import ConfirmModal from '../components/web/ConfirmModal';
 import Skeleton from '../components/Skeleton';
-import { COLORS, ESTADO_CONFIG, ROL_LABELS } from '../lib/constants';
+import { COLORS, ESTADO_CONFIG, ROL_CONFIG, TYPOGRAPHY, SPACE, RADIUS, TRANSITION } from '../lib/constants';
 import { webForm, webButton } from '../lib/webStyles';
 import { extractError } from '../lib/errorHandler';
 import { useToast } from '../components/web/Toast';
 import { getBaseUrl } from '../api/client';
+import Icon from '../components/Icon';
 import type { EstadoActividad, Resultado } from '../types';
 
 const TABS = ['Resumen', 'Personas', 'Resultados', 'Evidencia', 'Historial'] as const;
@@ -80,10 +81,10 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
 
   if (isLoading || !actividad) {
     return (
-      <div style={{ padding: 20 }}>
-        <Skeleton height={28} width="40%" style={{ marginBottom: 20 }} />
-        <Skeleton height={200} borderRadius={12} style={{ marginBottom: 16 }} />
-        <Skeleton height={16} width="80%" style={{ marginBottom: 8 }} />
+      <div style={{ padding: SPACE[4] }}>
+        <Skeleton height={28} width="40%" style={{ marginBottom: SPACE[4] }} />
+        <Skeleton height={200} borderRadius={RADIUS.lg} style={{ marginBottom: SPACE[4] }} />
+        <Skeleton height={16} width="80%" style={{ marginBottom: SPACE[2] }} />
         <Skeleton height={16} width="60%" />
       </div>
     );
@@ -230,31 +231,31 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
   return (
     <>
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], marginBottom: SPACE[4] }}>
         <button
           onClick={() => onNavigate?.('Board')}
           style={{
             background: 'none', border: 'none', cursor: 'pointer',
-            padding: '6px 10px', color: '#6B7280', fontSize: 14,
-            borderRadius: 6, transition: 'background 0.15s',
+            padding: `${SPACE[1] + 2}px ${SPACE[2] + 2}px`, color: COLORS.textSecondary, fontSize: TYPOGRAPHY.base,
+            borderRadius: RADIUS.md, transition: `background ${TRANSITION.fast}`,
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = '#F3F4F6'; }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = COLORS.borderLight; }}
           onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
         >
           ←
         </button>
         <div style={{ flex: 1 }}>
-          <h2 style={{ fontSize: 20, fontWeight: 600, color: '#111827', margin: 0 }}>
+          <h2 style={{ fontSize: TYPOGRAPHY.xl, fontWeight: 600, color: COLORS.text, margin: 0 }}>
             {actividad.titulo}
           </h2>
           {actividad.descripcion && (
-            <p style={{ fontSize: 13, color: '#6B7280', margin: '4px 0 0', lineHeight: 1.4 }}>
+            <p style={{ fontSize: TYPOGRAPHY.sm, color: COLORS.textSecondary, margin: `${SPACE[1]}px 0 0`, lineHeight: 1.4 }}>
               {actividad.descripcion}
             </p>
           )}
         </div>
         {isEncargado && (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: SPACE[2], alignItems: 'center' }}>
             <button
               onClick={() => onNavigate?.('EditActivity', { id: activityId })}
               style={webButton.secondary}
@@ -263,7 +264,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
             </button>
             <button
               onClick={() => setShowDeleteConfirm(true)}
-              style={{ ...webButton.ghost, color: '#DC2626' }}
+              style={{ ...webButton.ghost, color: COLORS.error }}
               disabled={isDeletingActividad}
             >
               Eliminar
@@ -277,8 +278,8 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                 style={{
                   ...webForm.input,
                   width: 'auto',
-                  padding: '9px 12px',
-                  fontSize: 13,
+                  padding: `${SPACE[2] + 1}px ${SPACE[3]}px`,
+                  fontSize: TYPOGRAPHY.sm,
                   cursor: 'pointer',
                 }}
               >
@@ -292,26 +293,26 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: 24, flex: 1, overflow: 'hidden' }}>
+      <div style={{ display: 'flex', gap: SPACE[4], flex: 1, overflow: 'hidden' }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <div style={{
-            display: 'flex', gap: 0, borderBottom: '1px solid #E5E7EB',
-            marginBottom: 20, overflowX: 'auto',
+            display: 'flex', gap: 0, borderBottom: `1px solid ${COLORS.border}`,
+            marginBottom: SPACE[4], overflowX: 'auto',
           }}>
             {TABS.map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 style={{
-                  padding: '10px 16px',
+                  padding: `${SPACE[2] + 2}px ${SPACE[4]}px`,
                   background: 'none',
                   border: 'none',
-                  borderBottom: activeTab === tab ? '2px solid #111827' : '2px solid transparent',
-                  color: activeTab === tab ? '#111827' : '#6B7280',
+                  borderBottom: activeTab === tab ? `2px solid ${COLORS.text}` : `2px solid transparent`,
+                  color: activeTab === tab ? COLORS.text : COLORS.textSecondary,
                   fontWeight: activeTab === tab ? 500 : 400,
-                  fontSize: 13,
+                  fontSize: TYPOGRAPHY.sm,
                   cursor: 'pointer',
-                  transition: 'all 0.15s',
+                  transition: `all ${TRANSITION.fast}`,
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -323,28 +324,28 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
           <div style={{ flex: 1, overflow: 'auto' }}>
         {activeTab === 'Resumen' && (
           <div style={{ maxWidth: 700 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              <div style={{ background: '#F9FAFB', borderRadius: 8, padding: 16, border: '1px solid #E5E7EB' }}>
-                <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>Fecha Inicio</div>
-                <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: SPACE[4] }}>
+              <div style={{ background: COLORS.background, borderRadius: RADIUS.lg, padding: SPACE[4], border: `1px solid ${COLORS.border}` }}>
+                <div style={{ fontSize: TYPOGRAPHY.xs, fontWeight: 500, color: COLORS.textSecondary, marginBottom: SPACE[1] }}>Fecha Inicio</div>
+                <div style={{ fontSize: TYPOGRAPHY.base, fontWeight: 500, color: COLORS.text }}>
                   {new Date(actividad.fecha_inicio).toLocaleDateString()}
                 </div>
               </div>
-              <div style={{ background: '#F9FAFB', borderRadius: 8, padding: 16, border: '1px solid #E5E7EB' }}>
-                <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>Fecha Fin</div>
-                <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>
+              <div style={{ background: COLORS.background, borderRadius: RADIUS.lg, padding: SPACE[4], border: `1px solid ${COLORS.border}` }}>
+                <div style={{ fontSize: TYPOGRAPHY.xs, fontWeight: 500, color: COLORS.textSecondary, marginBottom: SPACE[1] }}>Fecha Fin</div>
+                <div style={{ fontSize: TYPOGRAPHY.base, fontWeight: 500, color: COLORS.text }}>
                   {actividad.fecha_fin ? new Date(actividad.fecha_fin).toLocaleDateString() : 'Sin fecha fin'}
                 </div>
               </div>
-              <div style={{ background: '#F9FAFB', borderRadius: 8, padding: 16, border: '1px solid #E5E7EB' }}>
-                <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>Ubicación</div>
-                <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>
+              <div style={{ background: COLORS.background, borderRadius: RADIUS.lg, padding: SPACE[4], border: `1px solid ${COLORS.border}` }}>
+                <div style={{ fontSize: TYPOGRAPHY.xs, fontWeight: 500, color: COLORS.textSecondary, marginBottom: SPACE[1] }}>Ubicación</div>
+                <div style={{ fontSize: TYPOGRAPHY.base, fontWeight: 500, color: COLORS.text }}>
                   {actividad.ubicacion || 'Sin ubicación'}
                 </div>
               </div>
-              <div style={{ background: '#F9FAFB', borderRadius: 8, padding: 16, border: '1px solid #E5E7EB' }}>
-                <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>Encargado</div>
-                <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>
+              <div style={{ background: COLORS.background, borderRadius: RADIUS.lg, padding: SPACE[4], border: `1px solid ${COLORS.border}` }}>
+                <div style={{ fontSize: TYPOGRAPHY.xs, fontWeight: 500, color: COLORS.textSecondary, marginBottom: SPACE[1] }}>Encargado</div>
+                <div style={{ fontSize: TYPOGRAPHY.base, fontWeight: 500, color: COLORS.text }}>
                   {actividad.encargado.nombre} {actividad.encargado.apellido}
                 </div>
               </div>
@@ -354,8 +355,8 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
 
         {activeTab === 'Personas' && (
           <div style={{ maxWidth: 700 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <span style={{ fontSize: 15, fontWeight: 500, color: '#111827' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACE[4] }}>
+              <span style={{ fontSize: TYPOGRAPHY.md, fontWeight: 500, color: COLORS.text }}>
                 Asignados ({actividad.trabajadores?.length || 0})
               </span>
               {isEncargado && (
@@ -366,21 +367,21 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
             </div>
             {(actividad.trabajadores || []).map((t: any) => (
               <div key={t.id} style={{
-                display: 'flex', alignItems: 'center', gap: 12,
-                padding: 14, background: '#fff', borderRadius: 8,
-                marginBottom: 8, border: '1px solid #E5E7EB',
+                display: 'flex', alignItems: 'center', gap: SPACE[3],
+                padding: `${SPACE[3] + 2}px`, background: COLORS.surface, borderRadius: RADIUS.lg,
+                marginBottom: SPACE[2], border: `1px solid ${COLORS.border}`,
               }}>
                 <div style={{
-                  width: 36, height: 36, borderRadius: 18,
-                  background: '#E5E7EB', color: '#374151',
+                  width: 36, height: 36, borderRadius: RADIUS.full,
+                  background: COLORS.borderLight, color: COLORS.text,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontWeight: 500, fontSize: 13, flexShrink: 0,
+                  fontWeight: 500, fontSize: TYPOGRAPHY.sm, flexShrink: 0,
                 }}>
                   {t.nombre[0]}{t.apellido[0]}
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 500, fontSize: 14, color: '#111827' }}>{t.nombre} {t.apellido}</div>
-                  <div style={{ fontSize: 12, color: '#6B7280' }}>{t.email}</div>
+                  <div style={{ fontWeight: 500, fontSize: TYPOGRAPHY.base, color: COLORS.text }}>{t.nombre} {t.apellido}</div>
+                  <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textSecondary }}>{t.email}</div>
                 </div>
                 {isEncargado && (
                   <button
@@ -405,8 +406,8 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                       });
                     }}
                     style={{
-                      background: COLORS.errorLight, border: 'none', borderRadius: 6,
-                      padding: '6px 12px', color: COLORS.error, fontWeight: 600, fontSize: 12, cursor: 'pointer',
+                      background: COLORS.errorLight, border: 'none', borderRadius: RADIUS.md,
+                      padding: `${SPACE[1] + 2}px ${SPACE[3]}px`, color: COLORS.error, fontWeight: 600, fontSize: TYPOGRAPHY.xs, cursor: 'pointer',
                     }}
                   >
                     Quitar
@@ -415,7 +416,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
               </div>
             ))}
             {(!actividad.trabajadores || actividad.trabajadores.length === 0) && (
-              <div style={{ textAlign: 'center', padding: 24, color: COLORS.textMuted }}>Sin trabajadores asignados</div>
+              <div style={{ textAlign: 'center', padding: SPACE[6], color: COLORS.textMuted }}>Sin trabajadores asignados</div>
             )}
           </div>
         )}
@@ -423,20 +424,20 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
         {activeTab === 'Resultados' && (
           <div style={{ maxWidth: 600 }}>
             <div style={{
-              background: '#fff', borderRadius: 8, padding: 16, marginBottom: 16,
+              background: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACE[4], marginBottom: SPACE[4],
               border: `1px solid ${COLORS.border}`,
             }}>
               <textarea
                 placeholder="Resultado *"
                 value={newResult}
                 onChange={(e) => setNewResult(e.target.value)}
-                style={{ ...webForm.textarea, marginBottom: 8 }}
+                style={{ ...webForm.textarea, marginBottom: SPACE[2] }}
               />
               <textarea
                 placeholder="Observación (opcional)"
                 value={newObservacion}
                 onChange={(e) => setNewObservacion(e.target.value)}
-                style={{ ...webForm.textarea, marginBottom: 8, minHeight: 60 }}
+                style={{ ...webForm.textarea, marginBottom: SPACE[2], minHeight: 60 }}
               />
               <button
                 onClick={handleAddResult}
@@ -452,7 +453,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
             </div>
             {actividad.resultados?.map((r: any) => (
               <div key={r.id} style={{
-                background: '#fff', borderRadius: 8, padding: 14, marginBottom: 8,
+                background: COLORS.surface, borderRadius: RADIUS.lg, padding: `${SPACE[3] + 2}px`, marginBottom: SPACE[2],
                 border: `1px solid ${COLORS.border}`,
               }}>
                 {editingResult?.id === r.id ? (
@@ -460,46 +461,46 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                     <textarea
                       value={editResultText}
                       onChange={(e) => setEditResultText(e.target.value)}
-                      style={{ ...webForm.textarea, marginBottom: 8 }}
+                      style={{ ...webForm.textarea, marginBottom: SPACE[2] }}
                     />
                     <textarea
                       value={editResultObs}
                       onChange={(e) => setEditResultObs(e.target.value)}
                       placeholder="Observación"
-                      style={{ ...webForm.textarea, marginBottom: 8, minHeight: 60 }}
+                      style={{ ...webForm.textarea, marginBottom: SPACE[2], minHeight: 60 }}
                     />
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button onClick={handleSaveEditResult} style={{ ...webButton.primary, fontSize: 12, padding: '6px 12px' }}>
+                    <div style={{ display: 'flex', gap: SPACE[2] }}>
+                      <button onClick={handleSaveEditResult} style={{ ...webButton.primary, fontSize: TYPOGRAPHY.xs, padding: `${SPACE[1] + 2}px ${SPACE[3]}px` }}>
                         Guardar
                       </button>
-                      <button onClick={() => setEditingResult(null)} style={{ ...webButton.secondary, fontSize: 12, padding: '6px 12px' }}>
+                      <button onClick={() => setEditingResult(null)} style={{ ...webButton.secondary, fontSize: TYPOGRAPHY.xs, padding: `${SPACE[1] + 2}px ${SPACE[3]}px` }}>
                         Cancelar
                       </button>
                     </div>
                   </div>
                 ) : (
                   <>
-                    <div style={{ fontSize: 14, marginBottom: 4 }}>{r.resultado}</div>
+                    <div style={{ fontSize: TYPOGRAPHY.base, marginBottom: SPACE[1] }}>{r.resultado}</div>
                     {r.observacion && (
-                      <div style={{ fontSize: 13, color: COLORS.textSecondary, fontStyle: 'italic', marginBottom: 4 }}>
+                      <div style={{ fontSize: TYPOGRAPHY.sm, color: COLORS.textSecondary, fontStyle: 'italic', marginBottom: SPACE[1] }}>
                         {r.observacion}
                       </div>
                     )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ fontSize: 11, color: COLORS.textMuted }}>
+                      <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textMuted }}>
                         por {r.registrado_por_nombre} • {new Date(r.fecha_resultado).toLocaleString()}
                       </div>
                       {(user?.rol === 'ADMINISTRADOR' || r.registrado_por === user?.id) && (
-                        <div style={{ display: 'flex', gap: 8 }}>
+                        <div style={{ display: 'flex', gap: SPACE[2] }}>
                           <button onClick={() => handleEditResult(r)} style={{
                             background: 'none', border: 'none', color: COLORS.primary,
-                            fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: 0,
+                            fontSize: TYPOGRAPHY.xs, fontWeight: 600, cursor: 'pointer', padding: 0,
                           }}>
                             Editar
                           </button>
                           <button onClick={() => handleDeleteResult(r)} style={{
                             background: 'none', border: 'none', color: COLORS.error,
-                            fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: 0,
+                            fontSize: TYPOGRAPHY.xs, fontWeight: 600, cursor: 'pointer', padding: 0,
                           }}>
                             Eliminar
                           </button>
@@ -511,7 +512,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
               </div>
             ))}
             {(!actividad.resultados || actividad.resultados.length === 0) && (
-              <div style={{ textAlign: 'center', padding: 24, color: COLORS.textMuted }}>Sin resultados registrados</div>
+              <div style={{ textAlign: 'center', padding: SPACE[6], color: COLORS.textMuted }}>Sin resultados registrados</div>
             )}
           </div>
         )}
@@ -526,10 +527,10 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
               style={{ display: 'none' }}
             />
             <div style={{
-              background: '#fff', borderRadius: 8, padding: 16, marginBottom: 16,
+              background: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACE[4], marginBottom: SPACE[4],
               border: `1px solid ${COLORS.border}`,
             }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+              <div style={{ display: 'flex', gap: SPACE[2], alignItems: 'center', marginBottom: SPACE[2] }}>
                 <input
                   placeholder="Descripción (opcional)"
                   value={imgDesc}
@@ -538,28 +539,29 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                   disabled={isUploading}
                 />
                 <button onClick={() => fileInputRef.current?.click()} disabled={isUploading}
-                  style={{ ...webButton.primary, whiteSpace: 'nowrap', opacity: isUploading ? 0.6 : 1 }}>
-                  📷 Seleccionar Foto
+                  style={{ ...webButton.primary, whiteSpace: 'nowrap', opacity: isUploading ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: SPACE[1] + 2 }}>
+                  <Icon name="camera" size={14} color={COLORS.surface} />
+                  Seleccionar Foto
                 </button>
               </div>
               {selectedFile && (
                 <div style={{
-                  display: 'flex', alignItems: 'center', gap: 12, padding: 12,
-                  background: '#F5F5F5', borderRadius: 8, marginBottom: 8,
+                  display: 'flex', alignItems: 'center', gap: SPACE[3], padding: SPACE[3],
+                  background: COLORS.background, borderRadius: RADIUS.lg, marginBottom: SPACE[2],
                 }}>
                   {selectedPreview && (
                     <img src={selectedPreview} alt="Preview"
-                      style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 6 }} />
+                      style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: RADIUS.md }} />
                   )}
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{selectedFile.name}</div>
-                    <div style={{ fontSize: 11, color: COLORS.textSecondary }}>
+                    <div style={{ fontSize: TYPOGRAPHY.sm, fontWeight: 600 }}>{selectedFile.name}</div>
+                    <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textSecondary }}>
                       {(selectedFile.size / 1024).toFixed(1)} KB
                     </div>
                   </div>
                   <button onClick={handleClearFile} style={{
                     background: 'none', border: 'none', color: COLORS.textSecondary,
-                    fontSize: 18, cursor: 'pointer', padding: '4px 8px',
+                    fontSize: TYPOGRAPHY.lg, cursor: 'pointer', padding: `${SPACE[1]}px ${SPACE[2]}px`,
                   }}>✕</button>
                 </div>
               )}
@@ -572,33 +574,33 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
               {(uploadErrorLocal || uploadError) && (
                 <div style={{
                   background: COLORS.errorLight, border: `1px solid ${COLORS.errorBorder}`,
-                  borderRadius: 8, padding: 12, marginTop: 8, color: '#C62828', fontSize: 13,
+                  borderRadius: RADIUS.lg, padding: SPACE[3], marginTop: SPACE[2], color: COLORS.error, fontSize: TYPOGRAPHY.sm,
                 }}>
                   {uploadErrorLocal || (uploadError as any)?.message || 'Error al subir imagen'}
                 </div>
               )}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: SPACE[3] }}>
               {actividad.imagenes?.map((img: any) => {
                 const isEditing = editingImgId === img.id;
                 return (
                 <div key={img.id} style={{
-                  background: '#fff', borderRadius: 8, overflow: 'hidden',
+                  background: COLORS.surface, borderRadius: RADIUS.lg, overflow: 'hidden',
                   border: `1px solid ${COLORS.border}`,
                 }}>
                   <img src={`${getBaseUrl()}${img.ruta}`} alt={img.descripcion || 'Evidencia'}
                     style={{ width: '100%', height: 140, objectFit: 'cover' }} />
-                  <div style={{ padding: 10 }}>
+                  <div style={{ padding: SPACE[2] + 2 }}>
                     {isEditing ? (
-                      <div style={{ marginBottom: 6 }}>
+                      <div style={{ marginBottom: SPACE[1] + 2 }}>
                         <input
                           value={editingImgDesc}
                           onChange={(e) => setEditingImgDesc(e.target.value)}
                           placeholder="Descripción..."
                           autoFocus
                           style={{
-                            width: '100%', padding: '6px 8px', fontSize: 12,
-                            border: `1px solid ${COLORS.primary}`, borderRadius: 4,
+                            width: '100%', padding: `${SPACE[1] + 2}px ${SPACE[2]}px`, fontSize: TYPOGRAPHY.xs,
+                            border: `1px solid ${COLORS.primary}`, borderRadius: RADIUS.md,
                             outline: 'none', boxSizing: 'border-box',
                           }}
                           onKeyDown={async (e) => {
@@ -615,7 +617,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                             if (e.key === 'Escape') setEditingImgId(null);
                           }}
                         />
-                        <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+                        <div style={{ display: 'flex', gap: SPACE[1], marginTop: SPACE[1] }}>
                           <button
                             onClick={async () => {
                               try {
@@ -628,8 +630,8 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                               }
                             }}
                             style={{
-                              background: COLORS.primary, border: 'none', borderRadius: 4,
-                              padding: '3px 10px', color: '#fff', fontSize: 11, fontWeight: 600,
+                              background: COLORS.primary, border: 'none', borderRadius: RADIUS.md,
+                              padding: `${SPACE[1] - 1}px ${SPACE[2] + 2}px`, color: COLORS.surface, fontSize: TYPOGRAPHY.xs, fontWeight: 600,
                               cursor: 'pointer',
                             }}
                           >
@@ -638,8 +640,8 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                           <button
                             onClick={() => setEditingImgId(null)}
                             style={{
-                              background: '#F5F5F5', border: 'none', borderRadius: 4,
-                              padding: '3px 10px', color: COLORS.textSecondary, fontSize: 11,
+                              background: COLORS.background, border: 'none', borderRadius: RADIUS.md,
+                              padding: `${SPACE[1] - 1}px ${SPACE[2] + 2}px`, color: COLORS.textSecondary, fontSize: TYPOGRAPHY.xs,
                               cursor: 'pointer',
                             }}
                           >
@@ -649,20 +651,20 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                       </div>
                     ) : (
                       img.descripcion && (
-                        <div style={{ fontSize: 12, color: '#424242', marginBottom: 4 }}>{img.descripcion}</div>
+                        <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.text, marginBottom: SPACE[1] }}>{img.descripcion}</div>
                       )
                     )}
-                    <div style={{ fontSize: 11, color: COLORS.textMuted, marginBottom: 4 }}>
+                    <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textMuted, marginBottom: SPACE[1] }}>
                       por {img.subido_por_nombre}
                     </div>
                     {(user?.rol === 'ADMINISTRADOR' || img.subido_por === user?.id) && (
-                      <div style={{ display: 'flex', gap: 8 }}>
+                      <div style={{ display: 'flex', gap: SPACE[2] }}>
                         {!isEditing && (
                           <button onClick={() => {
                             setEditingImgId(img.id);
                             setEditingImgDesc(img.descripcion || '');
                           }}
-                            style={{ background: 'none', border: 'none', color: COLORS.primary, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
+                            style={{ background: 'none', border: 'none', color: COLORS.primary, fontSize: TYPOGRAPHY.xs, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
                             Editar
                           </button>
                         )}
@@ -686,7 +688,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                             },
                           });
                         }}
-                          style={{ background: 'none', border: 'none', color: COLORS.error, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
+                          style={{ background: 'none', border: 'none', color: COLORS.error, fontSize: TYPOGRAPHY.xs, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
                           Eliminar
                         </button>
                       </div>
@@ -697,7 +699,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
               })}
             </div>
             {(!actividad.imagenes || actividad.imagenes.length === 0) && (
-              <div style={{ textAlign: 'center', padding: 24, color: COLORS.textMuted }}>Sin evidencia fotográfica</div>
+              <div style={{ textAlign: 'center', padding: SPACE[6], color: COLORS.textMuted }}>Sin evidencia fotográfica</div>
             )}
           </div>
         )}
@@ -705,25 +707,25 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
         {activeTab === 'Historial' && (
           <div style={{ maxWidth: 600 }}>
             {historial.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: 24, color: COLORS.textMuted }}>
+              <div style={{ textAlign: 'center', padding: SPACE[6], color: COLORS.textMuted }}>
                 Sin cambios registrados
               </div>
             ) : (
               historial.map((h) => (
                 <div key={h.id} style={{
-                  display: 'flex', gap: 12, padding: 14, background: '#fff',
-                  borderRadius: 8, marginBottom: 8, border: `1px solid ${COLORS.border}`,
+                  display: 'flex', gap: SPACE[3], padding: `${SPACE[3] + 2}px`, background: COLORS.surface,
+                  borderRadius: RADIUS.lg, marginBottom: SPACE[2], border: `1px solid ${COLORS.border}`,
                 }}>
                   <div style={{
-                    width: 36, height: 36, borderRadius: 18,
-                    background: COLORS.primary, color: '#fff',
+                    width: 36, height: 36, borderRadius: RADIUS.full,
+                    background: COLORS.primary, color: COLORS.surface,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontWeight: 600, fontSize: 12, flexShrink: 0,
+                    fontWeight: 600, fontSize: TYPOGRAPHY.xs, flexShrink: 0,
                   }}>
                     {h.usuario_nombre.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 14, marginBottom: 2 }}>
+                    <div style={{ fontSize: TYPOGRAPHY.base, marginBottom: SPACE[1] / 2 }}>
                       <strong>{h.usuario_nombre}</strong> cambió de{' '}
                       <span style={{ color: ESTADO_CONFIG[h.estado_anterior as EstadoActividad]?.color }}>
                         {ESTADO_CONFIG[h.estado_anterior as EstadoActividad]?.label || h.estado_anterior}
@@ -734,11 +736,11 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                       </span>
                     </div>
                     {h.motivo && (
-                      <div style={{ fontSize: 13, color: COLORS.textSecondary, fontStyle: 'italic', marginTop: 4 }}>
+                      <div style={{ fontSize: TYPOGRAPHY.sm, color: COLORS.textSecondary, fontStyle: 'italic', marginTop: SPACE[1] }}>
                         Motivo: {h.motivo}
                       </div>
                     )}
-                    <div style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 4 }}>
+                    <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textMuted, marginTop: SPACE[1] }}>
                       {new Date(h.created_at).toLocaleString()}
                     </div>
                   </div>
@@ -752,21 +754,21 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
         </div>
 
       <div style={{
-        width: 280, flexShrink: 0, background: '#fff', borderRadius: 10,
-        border: '1px solid #E5E7EB', padding: 20, alignSelf: 'flex-start',
+        width: 260, flexShrink: 0, background: COLORS.surface, borderRadius: RADIUS.lg,
+        border: `1px solid ${COLORS.border}`, padding: SPACE[4], alignSelf: 'flex-start',
         position: 'sticky', top: 0,
       }}>
-        <div style={{ marginBottom: 20 }}>
-          <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 6 }}>Estado</div>
+        <div style={{ marginBottom: SPACE[4] }}>
+          <div style={{ fontSize: TYPOGRAPHY.xs, fontWeight: 500, color: COLORS.textSecondary, marginBottom: SPACE[1] + 2 }}>Estado</div>
           <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            padding: '4px 10px', borderRadius: 6,
+            display: 'inline-flex', alignItems: 'center', gap: SPACE[1] + 2,
+            padding: `${SPACE[1]}px ${SPACE[2] + 2}px`, borderRadius: RADIUS.md,
             background: `${ESTADO_CONFIG[actividad.estado as EstadoActividad]?.color}15`,
             color: ESTADO_CONFIG[actividad.estado as EstadoActividad]?.color,
-            fontSize: 13, fontWeight: 500,
+            fontSize: TYPOGRAPHY.sm, fontWeight: 500,
           }}>
             <div style={{
-              width: 6, height: 6, borderRadius: 3,
+              width: 6, height: 6, borderRadius: RADIUS.full,
               background: ESTADO_CONFIG[actividad.estado as EstadoActividad]?.color,
             }} />
             {ESTADO_CONFIG[actividad.estado as EstadoActividad]?.label || actividad.estado}
@@ -779,33 +781,33 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
           { label: 'Inicio', value: new Date(actividad.fecha_inicio).toLocaleDateString() },
           { label: 'Fin', value: actividad.fecha_fin ? new Date(actividad.fecha_fin).toLocaleDateString() : 'Sin fecha fin' },
         ].map((item) => (
-          <div key={item.label} style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 4 }}>{item.label}</div>
-            <div style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>{item.value}</div>
+          <div key={item.label} style={{ marginBottom: SPACE[4] }}>
+            <div style={{ fontSize: TYPOGRAPHY.xs, fontWeight: 500, color: COLORS.textSecondary, marginBottom: SPACE[1] }}>{item.label}</div>
+            <div style={{ fontSize: TYPOGRAPHY.base, fontWeight: 500, color: COLORS.text }}>{item.value}</div>
           </div>
         ))}
 
         {actividad.trabajadores && actividad.trabajadores.length > 0 && (
-          <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #E5E7EB' }}>
-            <div style={{ fontSize: 12, fontWeight: 500, color: '#6B7280', marginBottom: 8 }}>
+          <div style={{ marginTop: SPACE[4], paddingTop: SPACE[4], borderTop: `1px solid ${COLORS.border}` }}>
+            <div style={{ fontSize: TYPOGRAPHY.xs, fontWeight: 500, color: COLORS.textSecondary, marginBottom: SPACE[2] }}>
               Trabajadores ({actividad.trabajadores.length})
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[1] + 2 }}>
               {actividad.trabajadores.slice(0, 5).map((t: any) => (
-                <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: SPACE[2] }}>
                   <div style={{
-                    width: 24, height: 24, borderRadius: 12,
-                    background: '#E5E7EB', color: '#374151',
+                    width: 24, height: 24, borderRadius: RADIUS.full,
+                    background: COLORS.borderLight, color: COLORS.text,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: 10, fontWeight: 500, flexShrink: 0,
                   }}>
                     {t.nombre[0]}{t.apellido[0]}
                   </div>
-                  <span style={{ fontSize: 13, color: '#374151' }}>{t.nombre} {t.apellido}</span>
+                  <span style={{ fontSize: TYPOGRAPHY.sm, color: COLORS.text }}>{t.nombre} {t.apellido}</span>
                 </div>
               ))}
               {actividad.trabajadores.length > 5 && (
-                <div style={{ fontSize: 12, color: '#9CA3AF' }}>
+                <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textMuted }}>
                   +{actividad.trabajadores.length - 5} más
                 </div>
               )}
@@ -822,12 +824,14 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
         onClose={() => { setShowWorkerModal(false); setSelectedWorkers(new Set()); setWorkerSearch(''); }}
         size="sm"
       >
-        <div style={{ marginBottom: 12 }}>
+        <div style={{ marginBottom: SPACE[3] }}>
           <div style={{ position: 'relative' }}>
             <span style={{
-              position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)',
-              color: COLORS.textMuted, fontSize: 13, pointerEvents: 'none',
-            }}>🔍</span>
+              position: 'absolute', left: SPACE[2] + 2, top: '50%', transform: 'translateY(-50%)',
+              pointerEvents: 'none', display: 'flex', alignItems: 'center',
+            }}>
+              <Icon name="search" size={14} color={COLORS.textMuted} />
+            </span>
             <input
               type="text"
               placeholder="Buscar trabajador..."
@@ -835,15 +839,15 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
               onChange={(e) => setWorkerSearch(e.target.value)}
               autoFocus
               style={{
-                width: '100%', padding: '8px 12px 8px 32px',
-                border: `1px solid ${COLORS.border}`, borderRadius: 8,
-                fontSize: 13, outline: 'none', boxSizing: 'border-box',
-                transition: 'border-color 0.15s',
+                width: '100%', padding: `${SPACE[2]}px ${SPACE[3]}px ${SPACE[2]}px 32px`,
+                border: `1px solid ${COLORS.border}`, borderRadius: RADIUS.lg,
+                fontSize: TYPOGRAPHY.sm, outline: 'none', boxSizing: 'border-box',
+                transition: `border-color ${TRANSITION.fast}`,
               }}
             />
           </div>
         </div>
-        <div style={{ maxHeight: 320, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ maxHeight: 320, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: SPACE[1] }}>
           {availableWorkers.filter((w: any) => {
             if (!workerSearch.trim()) return true;
             const q = workerSearch.toLowerCase();
@@ -851,7 +855,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
               w.apellido.toLowerCase().includes(q) ||
               w.email.toLowerCase().includes(q);
           }).length === 0 ? (
-            <div style={{ textAlign: 'center', padding: 20, color: COLORS.textMuted, fontSize: 13 }}>
+            <div style={{ textAlign: 'center', padding: SPACE[4], color: COLORS.textMuted, fontSize: TYPOGRAPHY.sm }}>
               {workerSearch ? 'No se encontraron trabajadores' : 'No hay trabajadores disponibles'}
             </div>
           ) : (
@@ -875,9 +879,9 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                     });
                   }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
-                    borderRadius: 6, cursor: 'pointer', transition: 'background 0.1s',
-                    background: isSelected ? '#E3F2FD' : 'transparent',
+                    display: 'flex', alignItems: 'center', gap: SPACE[2] + 2, padding: `${SPACE[2]}px ${SPACE[2] + 2}px`,
+                    borderRadius: RADIUS.md, cursor: 'pointer', transition: `background ${TRANSITION.fast}`,
+                    background: isSelected ? COLORS.primaryLight : 'transparent',
                     border: isSelected ? `1px solid ${COLORS.primary}` : '1px solid transparent',
                   }}
                 >
@@ -888,18 +892,18 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                     style={{ width: 16, height: 16, cursor: 'pointer', flexShrink: 0 }}
                   />
                   <div style={{
-                    width: 28, height: 28, borderRadius: 14,
-                    background: COLORS.primary, color: '#fff',
+                    width: 28, height: 28, borderRadius: RADIUS.full,
+                    background: COLORS.primary, color: COLORS.surface,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontWeight: 600, fontSize: 10, flexShrink: 0,
                   }}>
                     {w.nombre[0]}{w.apellido[0]}
                   </div>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ fontWeight: 600, fontSize: TYPOGRAPHY.sm, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {w.nombre} {w.apellido}
                     </div>
-                    <div style={{ fontSize: 11, color: COLORS.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {w.email}
                     </div>
                   </div>
@@ -910,8 +914,8 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
         </div>
         {selectedWorkers.size > 0 && (
           <div style={{
-            display: 'flex', justifyContent: 'flex-end', gap: 10,
-            marginTop: 12, paddingTop: 12, borderTop: `1px solid ${COLORS.borderLight}`,
+            display: 'flex', justifyContent: 'flex-end', gap: SPACE[2] + 2,
+            marginTop: SPACE[3], paddingTop: SPACE[3], borderTop: `1px solid ${COLORS.borderLight}`,
           }}>
             <button
               onClick={() => { setShowWorkerModal(false); setSelectedWorkers(new Set()); setWorkerSearch(''); }}
@@ -952,7 +956,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
           </>
         }
       >
-        <p style={{ fontSize: 14, color: COLORS.textSecondary, marginBottom: 12 }}>
+        <p style={{ fontSize: TYPOGRAPHY.base, color: COLORS.textSecondary, marginBottom: SPACE[3] }}>
           Cambiar a: <strong>{pendingEstado ? ESTADO_CONFIG[pendingEstado]?.label : ''}</strong>
         </p>
         <label style={webForm.label}>Motivo (opcional)</label>

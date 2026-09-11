@@ -10,14 +10,19 @@ import ActivityDetailScreen from '../screens/ActivityDetailScreen';
 import CreateActivityScreen from '../screens/CreateActivityScreen';
 import EditActivityScreen from '../screens/EditActivityScreen';
 import UsersAdminScreen from '../screens/UsersAdminScreen';
+import Icon from '../components/Icon';
+import { useResponsive } from '../hooks/useResponsive';
 import { webLayout } from '../lib/webStyles';
+import { TYPOGRAPHY, SPACE, COLORS } from '../lib/constants';
 
 const MODAL_SCREENS = ['CreateActivity', 'EditActivity'];
 
 function MainLayout() {
   const { user, logout } = useAuth();
   const sweetAlert = useSweetAlert();
+  const { isMobile } = useResponsive();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [currentScreen, setCurrentScreen] = useState('Board');
   const [screenParams, setScreenParams] = useState<any>(null);
   const [modalScreen, setModalScreen] = useState<string | null>(null);
@@ -82,7 +87,7 @@ function MainLayout() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: 16,
+            padding: SPACE[4],
             animation: 'modalFadeIn 0.2s ease-out',
           }}>
             <CreateAny onNavigate={handleCloseModal} />
@@ -97,7 +102,7 @@ function MainLayout() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: 16,
+            padding: SPACE[4],
             animation: 'modalFadeIn 0.2s ease-out',
           }}>
             <EditAny route={{ params: modalParams }} onNavigate={handleCloseModal} />
@@ -130,23 +135,45 @@ function MainLayout() {
         onLogout={handleLogout}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+        isMobile={isMobile}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
       <div style={webLayout.main}>
         <div style={{
           ...webLayout.header,
+          ...(isMobile ? { padding: `0 ${SPACE[3]}px` } : {}),
           ...(isModalOpen ? { filter: 'blur(4px)', pointerEvents: 'none' } : {}),
           transition: 'filter 0.2s ease',
         }}>
-          <span style={{ fontSize: 16, fontWeight: 600 }}>
+          {isMobile && (
+            <button
+              onClick={() => setMobileSidebarOpen(true)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: COLORS.textDark,
+                cursor: 'pointer',
+                padding: SPACE[2],
+                borderRadius: 6,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 36,
+                minWidth: 36,
+              }}
+              aria-label="Abrir menú"
+            >
+              <Icon name="menu" size={20} color={COLORS.textDark} />
+            </button>
+          )}
+          <span style={{ fontSize: TYPOGRAPHY.lg, fontWeight: 600, color: COLORS.primary }}>
             {getScreenTitle()}
-          </span>
-          <div style={{ flex: 1 }} />
-          <span style={{ fontSize: 13, opacity: 0.8 }}>
-            {user?.nombre} {user?.apellido}
           </span>
         </div>
         <div style={{
           ...webLayout.content,
+          ...(isMobile ? { padding: SPACE[3] } : {}),
           ...(isModalOpen ? { filter: 'blur(4px)', pointerEvents: 'none' } : {}),
           transition: 'filter 0.2s ease',
         }}>

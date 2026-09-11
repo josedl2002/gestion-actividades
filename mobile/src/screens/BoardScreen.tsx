@@ -15,13 +15,15 @@ import { useNavigation } from '@react-navigation/native';
 import { actividadesApi } from '../api/actividades';
 import { useAuth } from '../context/AuthContext';
 import { confirm } from '../components/SweetAlertNative';
+import { COLORS, ESTADO_CONFIG } from '../lib/constants';
+import Icon from '../components/Icon';
 import type { Actividad, EstadoActividad } from '../types';
 
 const COLUMNS: { key: EstadoActividad; label: string; color: string }[] = [
-  { key: 'PENDIENTE', label: 'Pendiente', color: '#FF9800' },
-  { key: 'EN_PROCESO', label: 'En Proceso', color: '#2196F3' },
-  { key: 'COMPLETADA', label: 'Completada', color: '#4CAF50' },
-  { key: 'CANCELADA', label: 'Cancelada', color: '#F44336' },
+  { key: 'PENDIENTE', label: ESTADO_CONFIG.PENDIENTE.label, color: ESTADO_CONFIG.PENDIENTE.color },
+  { key: 'EN_PROCESO', label: ESTADO_CONFIG.EN_PROCESO.label, color: ESTADO_CONFIG.EN_PROCESO.color },
+  { key: 'COMPLETADA', label: ESTADO_CONFIG.COMPLETADA.label, color: ESTADO_CONFIG.COMPLETADA.color },
+  { key: 'CANCELADA', label: ESTADO_CONFIG.CANCELADA.label, color: ESTADO_CONFIG.CANCELADA.color },
 ];
 
 const WORKER_FLOW: Record<EstadoActividad, EstadoActividad[]> = {
@@ -135,24 +137,31 @@ export default function BoardScreen() {
       >
         <View style={styles.cardHeader}>
           <Text style={styles.cardTitle} numberOfLines={1}>{actividad.titulo}</Text>
-          <View style={[styles.estadoBadge, { backgroundColor: estadoActual?.color || '#999' }]}>
+          <View style={[styles.estadoBadge, { backgroundColor: estadoActual?.color || COLORS.textMuted }]}>
             <Text style={styles.estadoBadgeText}>{estadoActual?.label}</Text>
           </View>
         </View>
         {overdue && (
           <View style={styles.overdueBadge}>
+            <Icon name="warning" size={14} color={COLORS.error} />
             <Text style={styles.overdueText}>
-              ⚠️ {getDaysOverdue(actividad)} días atrasada
+              {getDaysOverdue(actividad)} días atrasada
             </Text>
           </View>
         )}
         {actividad.ubicacion && (
-          <Text style={styles.cardLocation} numberOfLines={1}>📍 {actividad.ubicacion}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}>
+            <Icon name="location" size={14} color={COLORS.textSecondary} />
+            <Text style={styles.cardLocation} numberOfLines={1}>{actividad.ubicacion}</Text>
+          </View>
         )}
-        <Text style={styles.cardDate}>
-          📅 {new Date(actividad.fecha_inicio).toLocaleDateString()}
-          {actividad.fecha_fin ? ` - ${new Date(actividad.fecha_fin).toLocaleDateString()}` : ''}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 }}>
+          <Icon name="calendar" size={14} color={COLORS.textMuted} />
+          <Text style={styles.cardDate}>
+            {new Date(actividad.fecha_inicio).toLocaleDateString()}
+            {actividad.fecha_fin ? ` - ${new Date(actividad.fecha_fin).toLocaleDateString()}` : ''}
+          </Text>
+        </View>
         {actividad.trabajadores.length > 0 && (
           <View style={styles.avatarRow}>
             {actividad.trabajadores.slice(0, 3).map((t) => (
@@ -182,7 +191,7 @@ export default function BoardScreen() {
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="🔍 Buscar actividades..."
+          placeholder="Buscar actividades..."
           value={search}
           onChangeText={setSearch}
         />
@@ -209,7 +218,7 @@ export default function BoardScreen() {
       </View>
 
       {isLoading ? (
-        <ActivityIndicator size="large" color="#1565C0" style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 40 }} />
       ) : (
         <ScrollView
           style={styles.scrollView}
@@ -255,13 +264,13 @@ export default function BoardScreen() {
                 >
                   <View style={[styles.estadoDot, { backgroundColor: col?.color }]} />
                   <Text style={styles.estadoOptionText}>{col?.label}</Text>
-                  {estadoMutation.isPending && <ActivityIndicator size="small" color="#1565C0" />}
+                  {estadoMutation.isPending && <ActivityIndicator size="small" color={COLORS.primary} />}
                 </TouchableOpacity>
               );
             })}
             {estadoError ? (
-              <View style={{ backgroundColor: '#FFEBEE', borderRadius: 8, padding: 12, marginTop: 8 }}>
-                <Text style={{ color: '#D32F2F', fontSize: 13, fontWeight: '500' }}>
+              <View style={{ backgroundColor: COLORS.errorLight, borderRadius: 8, padding: 12, marginTop: 8 }}>
+                <Text style={{ color: COLORS.error, fontSize: 13, fontWeight: '500' }}>
                   {estadoError}
                 </Text>
               </View>
@@ -274,15 +283,15 @@ export default function BoardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F5F5' },
+  container: { flex: 1, backgroundColor: COLORS.background },
   searchContainer: { padding: 12, paddingBottom: 0 },
   searchInput: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderRadius: 8,
     padding: 12,
     fontSize: 14,
     borderWidth: 1,
-    borderColor: '#E0E0E0',
+    borderColor: COLORS.border,
   },
   filterRow: {
     flexDirection: 'row',
@@ -294,27 +303,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: '#E0E0E0',
+    backgroundColor: COLORS.border,
   },
-  filterChipActive: { backgroundColor: '#1565C0' },
-  filterText: { fontSize: 12, color: '#333' },
-  filterTextActive: { color: '#fff', fontWeight: '600' },
+  filterChipActive: { backgroundColor: COLORS.primary },
+  filterText: { fontSize: 12, color: COLORS.textDark },
+  filterTextActive: { color: COLORS.surface, fontWeight: '600' },
   scrollView: { flex: 1, padding: 12 },
-  emptyText: { textAlign: 'center', color: '#999', marginTop: 40, fontSize: 16 },
+  emptyText: { textAlign: 'center', color: COLORS.textMuted, marginTop: 40, fontSize: 16 },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderRadius: 8,
     padding: 14,
     marginBottom: 10,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: COLORS.text,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 3,
   },
   cardOverdue: {
     borderLeftWidth: 4,
-    borderLeftColor: '#F44336',
+    borderLeftColor: COLORS.error,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -322,43 +331,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 6,
   },
-  cardTitle: { fontSize: 16, fontWeight: '600', color: '#212121', flex: 1, marginRight: 8 },
+  cardTitle: { fontSize: 16, fontWeight: '600', color: COLORS.text, flex: 1, marginRight: 8 },
   estadoBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
   },
-  estadoBadgeText: { color: '#fff', fontSize: 11, fontWeight: '600' },
+  estadoBadgeText: { color: COLORS.surface, fontSize: 11, fontWeight: '600' },
   overdueBadge: {
-    backgroundColor: '#FFEBEE',
+    backgroundColor: COLORS.errorLight,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
     marginBottom: 6,
   },
-  overdueText: { color: '#C62828', fontSize: 12, fontWeight: '600' },
-  cardLocation: { fontSize: 13, color: '#757575', marginBottom: 2 },
-  cardDate: { fontSize: 12, color: '#9E9E9E', marginBottom: 8 },
+  overdueText: { color: COLORS.error, fontSize: 12, fontWeight: '600', flex: 1 },
+  cardLocation: { fontSize: 13, color: COLORS.textSecondary, flex: 1 },
+  cardDate: { fontSize: 12, color: COLORS.textMuted, flex: 1 },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
   avatar: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#1565C0',
+    backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: { color: '#fff', fontSize: 10, fontWeight: '600' },
-  moreText: { fontSize: 12, color: '#757575', marginLeft: 4 },
+  avatarText: { color: COLORS.surface, fontSize: 10, fontWeight: '600' },
+  moreText: { fontSize: 12, color: COLORS.textSecondary, marginLeft: 4 },
   changeEstadoBtn: {
-    backgroundColor: '#E3F2FD',
+    backgroundColor: COLORS.primaryLight,
     borderRadius: 6,
     paddingVertical: 8,
     paddingHorizontal: 12,
     alignItems: 'center',
     marginTop: 4,
   },
-  changeEstadoBtnText: { color: '#1565C0', fontSize: 13, fontWeight: '600' },
+  changeEstadoBtnText: { color: COLORS.primary, fontSize: 13, fontWeight: '600' },
   fab: {
     position: 'absolute',
     right: 20,
@@ -366,19 +375,19 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#1565C0',
+    backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 6,
   },
-  fabText: { color: '#fff', fontSize: 28, lineHeight: 30 },
+  fabText: { color: COLORS.surface, fontSize: 28, lineHeight: 30 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     padding: 16,
@@ -390,16 +399,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 4,
   },
-  modalTitle: { fontSize: 18, fontWeight: '600', color: '#212121' },
-  modalClose: { fontSize: 22, color: '#9E9E9E', padding: 4 },
-  modalSubtitle: { fontSize: 14, color: '#757575', marginBottom: 16 },
+  modalTitle: { fontSize: 18, fontWeight: '600', color: COLORS.text },
+  modalClose: { fontSize: 22, color: COLORS.textMuted, padding: 4 },
+  modalSubtitle: { fontSize: 14, color: COLORS.textSecondary, marginBottom: 16 },
   estadoOption: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
     borderRadius: 8,
     marginBottom: 8,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: COLORS.background,
     gap: 12,
   },
   estadoDot: {
@@ -407,5 +416,5 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
   },
-  estadoOptionText: { fontSize: 16, fontWeight: '500', color: '#212121', flex: 1 },
+  estadoOptionText: { fontSize: 16, fontWeight: '500', color: COLORS.text, flex: 1 },
 });

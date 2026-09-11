@@ -17,8 +17,8 @@ interface ConfirmModalProps {
 }
 
 const VARIANT_CONFIG: Record<ConfirmVariant, { color: string; bg: string; hoverBg: string; icon: string }> = {
-  danger: { color: '#D32F2F', bg: '#D32F2F', hoverBg: '#B71C1C', icon: '⚠' },
-  warning: { color: '#E65100', bg: '#FF9800', hoverBg: '#F57C00', icon: '!' },
+  danger: { color: COLORS.error, bg: COLORS.error, hoverBg: '#B71C1C', icon: '⚠' },
+  warning: { color: '#E65100', bg: COLORS.warning, hoverBg: '#F57C00', icon: '!' },
   info: { color: COLORS.primary, bg: COLORS.primary, hoverBg: COLORS.primaryDark, icon: 'i' },
 };
 
@@ -49,7 +49,7 @@ export default function ConfirmModal({
             disabled={loading}
             style={{
               padding: '8px 16px',
-              background: '#F5F5F5',
+              background: COLORS.background,
               border: 'none',
               borderRadius: 6,
               fontSize: 13,
@@ -71,7 +71,7 @@ export default function ConfirmModal({
               borderRadius: 6,
               fontSize: 13,
               fontWeight: 600,
-              color: '#fff',
+              color: COLORS.surface,
               cursor: loading ? 'not-allowed' : 'pointer',
               transition: 'background 0.15s',
             }}

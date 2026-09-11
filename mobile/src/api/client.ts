@@ -1,19 +1,14 @@
 import axios from 'axios';
-import { Platform } from 'react-native';
 import { storage } from '../lib/storage';
 import { emitLogout } from '../lib/events';
+import { API_URL } from '../config/api';
 
 export function getBaseUrl() {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return `http://${window.location.hostname}:3000`;
-  }
-  return 'http://localhost:3000';
+  return API_URL;
 }
 
-const API_BASE = getBaseUrl();
-
 export const api = axios.create({
-  baseURL: API_BASE,
+  baseURL: API_URL,
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });

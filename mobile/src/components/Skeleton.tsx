@@ -15,7 +15,7 @@ function SkeletonWeb({ width = '100%', height = 20, borderRadius = 4, style }: S
       width: typeof width === 'number' ? `${width}px` : width,
       height: `${height}px`,
       borderRadius: `${borderRadius}px`,
-      background: `linear-gradient(90deg, #E0E0E0 25%, #EEEEEE 50%, #E0E0E0 75%)`,
+      background: `linear-gradient(90deg, ${COLORS.border} 25%, ${COLORS.borderLight} 50%, ${COLORS.border} 75%)`,
       backgroundSize: '200% 100%',
       animation: 'shimmer 1.5s infinite',
       ...style,
@@ -49,7 +49,7 @@ function SkeletonMobile({ width = '100%', height = 20, borderRadius = 4, style }
           width: width as any,
           height,
           borderRadius,
-          backgroundColor: '#E0E0E0',
+          backgroundColor: COLORS.border,
           opacity: pulseAnim,
         },
         style,
@@ -68,7 +68,7 @@ export default function Skeleton(props: SkeletonProps) {
 // Compound components for common patterns
 export function SkeletonCard({ style }: { style?: any }) {
   return (
-    <View style={[{ backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 12 }, style]}>
+    <View style={[{ backgroundColor: COLORS.surface, borderRadius: 12, padding: 16, marginBottom: 12 }, style]}>
       <Skeleton height={18} width="60%" style={{ marginBottom: 12 }} />
       <Skeleton height={14} width="100%" style={{ marginBottom: 8 }} />
       <Skeleton height={14} width="80%" style={{ marginBottom: 16 }} />

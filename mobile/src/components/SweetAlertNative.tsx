@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { COLORS, ALERT_COLORS } from '../lib/constants';
 
 type AlertType = 'success' | 'error' | 'warning' | 'info' | 'danger';
 
@@ -16,11 +17,11 @@ interface AlertState {
 }
 
 const TYPE_CONFIG: Record<AlertType, { color: string; bg: string; icon: string }> = {
-  success: { color: '#4CAF50', bg: '#E8F5E9', icon: '✓' },
-  error: { color: '#F44336', bg: '#FFEBEE', icon: '✕' },
-  warning: { color: '#FF9800', bg: '#FFF3E0', icon: '!' },
-  info: { color: '#2196F3', bg: '#E3F2FD', icon: 'i' },
-  danger: { color: '#F44336', bg: '#FFEBEE', icon: '⚠' },
+  success: { color: ALERT_COLORS.success.color, bg: ALERT_COLORS.success.bg, icon: ALERT_COLORS.success.icon },
+  error: { color: ALERT_COLORS.error.color, bg: ALERT_COLORS.error.bg, icon: ALERT_COLORS.error.icon },
+  warning: { color: ALERT_COLORS.warning.color, bg: ALERT_COLORS.warning.bg, icon: ALERT_COLORS.warning.icon },
+  info: { color: ALERT_COLORS.info.color, bg: ALERT_COLORS.info.bg, icon: ALERT_COLORS.info.icon },
+  danger: { color: ALERT_COLORS.error.color, bg: ALERT_COLORS.error.bg, icon: '⚠' },
 };
 
 let globalSetState: ((state: Partial<AlertState> & { visible: boolean }) => void) | null = null;
@@ -131,7 +132,7 @@ export default function SweetAlertNative() {
               activeOpacity={0.7}
             >
               {state.loading ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <ActivityIndicator color={COLORS.surface} size="small" />
               ) : (
                 <Text style={styles.confirmBtnText}>{state.confirmText}</Text>
               )}
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   popup: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     paddingVertical: 32,
     paddingHorizontal: 24,
@@ -160,7 +161,7 @@ const styles = StyleSheet.create({
     maxWidth: 340,
     alignItems: 'center',
     elevation: 8,
-    shadowColor: '#000',
+    shadowColor: COLORS.text,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
@@ -180,13 +181,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#212121',
+    color: COLORS.text,
     textAlign: 'center',
     marginBottom: 8,
   },
   message: {
     fontSize: 14,
-    color: '#757575',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 24,
@@ -200,14 +201,14 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 8,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelBtnText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#757575',
+    color: COLORS.textSecondary,
   },
   confirmBtn: {
     flex: 1,
@@ -220,6 +221,6 @@ const styles = StyleSheet.create({
   confirmBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#fff',
+    color: COLORS.surface,
   },
 });

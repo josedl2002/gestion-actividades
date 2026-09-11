@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../api/auth';
 import { storage } from '../lib/storage';
-import { emitLogout } from '../lib/events';
+import { onLogout, emitLogout } from '../lib/events';
 import type { User } from '../types';
 
 export { emitLogout };
@@ -55,10 +55,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await storage.deleteItem('user');
     };
 
-    if (typeof window !== 'undefined') {
-      window.addEventListener(AUTH_LOGOUT_EVENT, handleLogout);
-      return () => window.removeEventListener(AUTH_LOGOUT_EVENT, handleLogout);
-    }
+    const unsubscribe = onLogout(handleLogout);
+    return unsubscribe;
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {

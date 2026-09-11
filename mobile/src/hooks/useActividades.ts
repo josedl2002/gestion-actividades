@@ -28,7 +28,26 @@ export function useActividades(filters?: ActividadesFilters) {
   const estadoMutation = useMutation({
     mutationFn: ({ id, estado, motivo }: { id: number; estado: string; motivo?: string }) =>
       actividadesApi.updateEstado(id, estado, motivo),
-    onSuccess: () => {
+    onMutate: async ({ id, estado }) => {
+      await queryClient.cancelQueries({ queryKey: ['actividades'] });
+      const previous = queryClient.getQueryData(['actividades']);
+      queryClient.setQueryData(['actividades'], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          data: old.data?.map((a: Actividad) =>
+            a.id === id ? { ...a, estado } : a
+          ) || [],
+        };
+      });
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['actividades'], context.previous);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['actividades'] });
     },
   });
@@ -60,7 +79,28 @@ export function useActividadDetail(id: number) {
   const resultMutation = useMutation({
     mutationFn: (data: { resultado: string; observacion?: string }) =>
       resultadosApi.create(id, data),
-    onSuccess: () => {
+    onMutate: async (newResult) => {
+      await queryClient.cancelQueries({ queryKey: ['actividad', id] });
+      const previous = queryClient.getQueryData(['actividad', id]);
+      queryClient.setQueryData(['actividad', id], (old: any) => {
+        if (!old) return old;
+        const tempResult = {
+          id: Date.now(),
+          resultado: newResult.resultado,
+          observacion: newResult.observacion || '',
+          created_at: new Date().toISOString(),
+          registrado_por: { nombre: 'Tú', apellido: '' },
+        };
+        return { ...old, resultados: [...(old.resultados || []), tempResult] };
+      });
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['actividad', id], context.previous);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['actividad', id] });
     },
   });
@@ -72,7 +112,26 @@ export function useActividadDetail(id: number) {
   const updateResultMutation = useMutation({
     mutationFn: ({ resultadoId, data }: { resultadoId: number; data: Partial<{ resultado: string; observacion: string }> }) =>
       resultadosApi.update(id, resultadoId, data),
-    onSuccess: () => {
+    onMutate: async ({ resultadoId, data }) => {
+      await queryClient.cancelQueries({ queryKey: ['actividad', id] });
+      const previous = queryClient.getQueryData(['actividad', id]);
+      queryClient.setQueryData(['actividad', id], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          resultados: old.resultados?.map((r: any) =>
+            r.id === resultadoId ? { ...r, ...data } : r
+          ) || [],
+        };
+      });
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['actividad', id], context.previous);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['actividad', id] });
     },
   });
@@ -84,7 +143,24 @@ export function useActividadDetail(id: number) {
   const deleteResultMutation = useMutation({
     mutationFn: (resultadoId: number) =>
       resultadosApi.delete(id, resultadoId),
-    onSuccess: () => {
+    onMutate: async (resultadoId) => {
+      await queryClient.cancelQueries({ queryKey: ['actividad', id] });
+      const previous = queryClient.getQueryData(['actividad', id]);
+      queryClient.setQueryData(['actividad', id], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          resultados: old.resultados?.filter((r: any) => r.id !== resultadoId) || [],
+        };
+      });
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['actividad', id], context.previous);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['actividad', id] });
     },
   });
@@ -98,8 +174,28 @@ export function useActividadDetail(id: number) {
       import('../api/usuarios').then((m) =>
         m.usuariosApi.trabajadores.assign(id, trabajadorId)
       ),
-    onSuccess: () => {
+    onMutate: async (trabajadorId) => {
+      await queryClient.cancelQueries({ queryKey: ['actividad', id] });
+      const previous = queryClient.getQueryData(['actividad', id]);
+      queryClient.setQueryData(['actividad', id], (old: any) => {
+        if (!old) return old;
+        const exists = old.trabajadores?.some((t: any) => t.id === trabajadorId);
+        if (exists) return old;
+        return {
+          ...old,
+          trabajadores: [...(old.trabajadores || []), { id: trabajadorId, nombre: '', apellido: '' }],
+        };
+      });
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['actividad', id], context.previous);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['actividad', id] });
+      queryClient.invalidateQueries({ queryKey: ['actividades'] });
     },
   });
 
@@ -108,8 +204,26 @@ export function useActividadDetail(id: number) {
       import('../api/usuarios').then((m) =>
         m.usuariosApi.trabajadores.remove(id, trabajadorId)
       ),
-    onSuccess: () => {
+    onMutate: async (trabajadorId) => {
+      await queryClient.cancelQueries({ queryKey: ['actividad', id] });
+      const previous = queryClient.getQueryData(['actividad', id]);
+      queryClient.setQueryData(['actividad', id], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          trabajadores: old.trabajadores?.filter((t: any) => t.id !== trabajadorId) || [],
+        };
+      });
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['actividad', id], context.previous);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['actividad', id] });
+      queryClient.invalidateQueries({ queryKey: ['actividades'] });
     },
   });
 

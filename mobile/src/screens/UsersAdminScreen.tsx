@@ -10,6 +10,7 @@ import {
   Modal,
 } from 'react-native';
 import { usuariosApi } from '../api/usuarios';
+import { COLORS } from '../lib/constants';
 import { alert, confirm } from '../components/SweetAlertNative';
 import type { User } from '../types';
 
@@ -116,7 +117,7 @@ export default function UsersAdminScreen() {
       <View style={styles.searchRow}>
         <TextInput
           style={styles.searchInput}
-          placeholder="🔍 Buscar..."
+          placeholder="Buscar..."
           value={search}
           onChangeText={handleSearch}
         />
@@ -131,7 +132,7 @@ export default function UsersAdminScreen() {
       </TouchableOpacity>
 
       {isLoading ? (
-        <ActivityIndicator size="large" color="#1565C0" style={{ marginTop: 20 }} />
+        <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 20 }} />
       ) : (
         <>
           <FlatList
@@ -146,7 +147,7 @@ export default function UsersAdminScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.name}>{item.nombre} {item.apellido}</Text>
                     <Text style={styles.email}>{item.email}</Text>
-                    <Text style={[styles.rol, { color: item.rol === 'ADMINISTRADOR' ? '#F44336' : item.rol === 'ENCARGADO' ? '#FF9800' : '#4CAF50' }]}>
+                    <Text style={[styles.rol, { color: item.rol === 'ADMINISTRADOR' ? COLORS.error : item.rol === 'ENCARGADO' ? COLORS.warning : COLORS.success }]}>
                       {item.rol}
                     </Text>
                   </View>
@@ -224,51 +225,51 @@ export default function UsersAdminScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F5F5', padding: 12 },
+  container: { flex: 1, backgroundColor: COLORS.background, padding: 12 },
   searchRow: { marginBottom: 8 },
   searchInput: {
-    backgroundColor: '#fff', borderWidth: 1, borderColor: '#E0E0E0',
+    backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
     borderRadius: 8, padding: 10, fontSize: 14,
   },
   statsRow: { marginBottom: 8 },
-  statsText: { fontSize: 12, color: '#757575' },
-  addBtn: { backgroundColor: '#1565C0', borderRadius: 8, padding: 14, alignItems: 'center', marginBottom: 12 },
-  addBtnText: { color: '#fff', fontWeight: '600', fontSize: 15 },
-  card: { backgroundColor: '#fff', borderRadius: 8, padding: 14, marginBottom: 10, elevation: 1 },
+  statsText: { fontSize: 12, color: COLORS.textSecondary },
+  addBtn: { backgroundColor: COLORS.primary, borderRadius: 8, padding: 14, alignItems: 'center', marginBottom: 12 },
+  addBtnText: { color: COLORS.surface, fontWeight: '600', fontSize: 15 },
+  card: { backgroundColor: COLORS.surface, borderRadius: 8, padding: 14, marginBottom: 10, elevation: 1 },
   cardHeader: { flexDirection: 'row', gap: 12, marginBottom: 10 },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#1565C0', justifyContent: 'center', alignItems: 'center' },
-  avatarText: { color: '#fff', fontWeight: '600' },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.primary, justifyContent: 'center', alignItems: 'center' },
+  avatarText: { color: COLORS.surface, fontWeight: '600' },
   name: { fontSize: 15, fontWeight: '600' },
-  email: { fontSize: 13, color: '#757575' },
+  email: { fontSize: 13, color: COLORS.textSecondary },
   rol: { fontSize: 12, fontWeight: '600', marginTop: 2 },
   cardActions: { flexDirection: 'row', gap: 12 },
-  editBtn: { backgroundColor: '#E3F2FD', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 4 },
-  editBtnText: { color: '#1565C0', fontWeight: '600', fontSize: 13 },
-  deleteBtn: { backgroundColor: '#FFEBEE', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 4 },
-  deleteBtnText: { color: '#F44336', fontWeight: '600', fontSize: 13 },
-  emptyText: { textAlign: 'center', color: '#999', marginTop: 20, fontSize: 14 },
+  editBtn: { backgroundColor: COLORS.primaryLight, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 4 },
+  editBtnText: { color: COLORS.primary, fontWeight: '600', fontSize: 13 },
+  deleteBtn: { backgroundColor: COLORS.errorLight, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 4 },
+  deleteBtnText: { color: COLORS.error, fontWeight: '600', fontSize: 13 },
+  emptyText: { textAlign: 'center', color: COLORS.textMuted, marginTop: 20, fontSize: 14 },
   pagination: {
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
-    gap: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#E0E0E0',
+    gap: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: COLORS.border,
   },
   pageBtn: {
-    backgroundColor: '#E3F2FD', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 6,
+    backgroundColor: COLORS.primaryLight, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 6,
   },
   pageBtnDisabled: { opacity: 0.4 },
-  pageBtnText: { color: '#1565C0', fontWeight: '600', fontSize: 13 },
-  pageBtnTextDisabled: { color: '#9E9E9E' },
-  pageInfo: { fontSize: 13, color: '#757575', fontWeight: '500' },
-  modalContent: { flex: 1, padding: 20, paddingTop: 60, backgroundColor: '#F5F5F5' },
-  modalTitle: { fontSize: 22, fontWeight: 'bold', marginBottom: 20, color: '#212121' },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E0E0E0', borderRadius: 8, padding: 12, fontSize: 16, marginBottom: 10 },
+  pageBtnText: { color: COLORS.primary, fontWeight: '600', fontSize: 13 },
+  pageBtnTextDisabled: { color: COLORS.textMuted },
+  pageInfo: { fontSize: 13, color: COLORS.textSecondary, fontWeight: '500' },
+  modalContent: { flex: 1, padding: 20, paddingTop: 60, backgroundColor: COLORS.background },
+  modalTitle: { fontSize: 22, fontWeight: 'bold', marginBottom: 20, color: COLORS.text },
+  input: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, padding: 12, fontSize: 16, marginBottom: 10 },
   rolRow: { flexDirection: 'row', gap: 8 },
-  rolChip: { flex: 1, padding: 10, borderRadius: 6, backgroundColor: '#E0E0E0', alignItems: 'center' },
-  rolChipActive: { backgroundColor: '#1565C0' },
-  rolText: { fontSize: 12, color: '#333' },
-  rolTextActive: { color: '#fff', fontWeight: '600' },
+  rolChip: { flex: 1, padding: 10, borderRadius: 6, backgroundColor: COLORS.border, alignItems: 'center' },
+  rolChipActive: { backgroundColor: COLORS.primary },
+  rolText: { fontSize: 12, color: COLORS.textDark },
+  rolTextActive: { color: COLORS.surface, fontWeight: '600' },
   modalActions: { flexDirection: 'row', gap: 12, marginTop: 24 },
-  cancelBtn: { flex: 1, padding: 14, borderRadius: 8, backgroundColor: '#E0E0E0', alignItems: 'center' },
-  cancelBtnText: { color: '#333', fontWeight: '600' },
-  saveBtn: { flex: 1, padding: 14, borderRadius: 8, backgroundColor: '#1565C0', alignItems: 'center' },
-  saveBtnText: { color: '#fff', fontWeight: '600' },
+  cancelBtn: { flex: 1, padding: 14, borderRadius: 8, backgroundColor: COLORS.border, alignItems: 'center' },
+  cancelBtnText: { color: COLORS.textDark, fontWeight: '600' },
+  saveBtn: { flex: 1, padding: 14, borderRadius: 8, backgroundColor: COLORS.primary, alignItems: 'center' },
+  saveBtnText: { color: COLORS.surface, fontWeight: '600' },
 });

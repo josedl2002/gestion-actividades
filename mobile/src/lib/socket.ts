@@ -1,29 +1,28 @@
-import { Platform } from 'react-native';
 import { io, Socket } from 'socket.io-client';
+import { storage } from './storage';
+import { API_URL } from '../config/api';
 
 let socket: Socket | null = null;
 
-function getSocketUrl(): string {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return `http://${window.location.hostname}:3000`;
-  }
-  return 'http://localhost:3000';
-}
-
-export function getSocket(): Socket {
+export async function getSocket(): Promise<Socket> {
   if (!socket) {
-    socket = io(getSocketUrl(), {
+    const token = await storage.getItem('token');
+    socket = io(API_URL, {
       autoConnect: false,
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1000,
+      auth: { token },
     });
   }
   return socket;
 }
 
-export function connectSocket(): void {
-  const s = getSocket();
+export async function connectSocket(): Promise<void> {
+  const token = await storage.getItem('token');
+  if (!token) return;
+
+  const s = await getSocket();
   if (!s.connected) {
     s.connect();
   }
@@ -78,40 +77,40 @@ export interface ImageChangedEvent {
 }
 
 // Socket event listeners
-export function onActivityCreated(callback: (data: ActivityCreatedEvent) => void): void {
-  getSocket().on('activity:created', callback);
+export async function onActivityCreated(callback: (data: ActivityCreatedEvent) => void): Promise<void> {
+  (await getSocket()).on('activity:created', callback);
 }
 
-export function onActivityUpdated(callback: (data: ActivityUpdatedEvent) => void): void {
-  getSocket().on('activity:updated', callback);
+export async function onActivityUpdated(callback: (data: ActivityUpdatedEvent) => void): Promise<void> {
+  (await getSocket()).on('activity:updated', callback);
 }
 
-export function onActivityStateChanged(callback: (data: ActivityStateChangedEvent) => void): void {
-  getSocket().on('activity:stateChanged', callback);
+export async function onActivityStateChanged(callback: (data: ActivityStateChangedEvent) => void): Promise<void> {
+  (await getSocket()).on('activity:stateChanged', callback);
 }
 
-export function onActivityDeleted(callback: (data: ActivityDeletedEvent) => void): void {
-  getSocket().on('activity:deleted', callback);
+export async function onActivityDeleted(callback: (data: ActivityDeletedEvent) => void): Promise<void> {
+  (await getSocket()).on('activity:deleted', callback);
 }
 
-export function onResultChanged(callback: (data: ResultChangedEvent) => void): void {
-  getSocket().on('result:changed', callback);
+export async function onResultChanged(callback: (data: ResultChangedEvent) => void): Promise<void> {
+  (await getSocket()).on('result:changed', callback);
 }
 
-export function onWorkerChanged(callback: (data: WorkerChangedEvent) => void): void {
-  getSocket().on('worker:changed', callback);
+export async function onWorkerChanged(callback: (data: WorkerChangedEvent) => void): Promise<void> {
+  (await getSocket()).on('worker:changed', callback);
 }
 
-export function onImageChanged(callback: (data: ImageChangedEvent) => void): void {
-  getSocket().on('image:changed', callback);
+export async function onImageChanged(callback: (data: ImageChangedEvent) => void): Promise<void> {
+  (await getSocket()).on('image:changed', callback);
 }
 
 // Remove all listeners
-export function removeAllListeners(): void {
-  getSocket().removeAllListeners();
+export async function removeAllListeners(): Promise<void> {
+  (await getSocket()).removeAllListeners();
 }
 
 // Remove specific listener
-export function removeListener(event: string): void {
-  getSocket().removeListener(event);
+export async function removeListener(event: string): Promise<void> {
+  (await getSocket()).removeListener(event);
 }

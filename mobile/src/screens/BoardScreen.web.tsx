@@ -1,26 +1,49 @@
 import React, { useState } from 'react';
+import { DndContext, DragOverlay, useDroppable, PointerSensor, useSensor, useSensors, DragStartEvent, DragEndEvent } from '@dnd-kit/core';
 import { useActividades } from '../hooks/useActividades';
 import WebCard from '../components/web/WebCard';
 import WebModal from '../components/web/WebModal';
 import Skeleton from '../components/Skeleton';
-import { COLORS, ESTADO_CONFIG, WORKER_FLOW } from '../lib/constants';
-import { webButton, webForm } from '../lib/webStyles';
+import { COLORS, ESTADO_CONFIG, WORKER_FLOW, TYPOGRAPHY, SPACE, RADIUS, TRANSITION } from '../lib/constants';
+import { webButton, webForm, webAnimations } from '../lib/webStyles';
 import { useAuth } from '../context/AuthContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { useDebounce } from '../hooks/useDebounce';
 import { extractError } from '../lib/errorHandler';
 import { useToast } from '../components/web/Toast';
+import Icon from '../components/Icon';
 import type { Actividad, EstadoActividad } from '../types';
 
-const COLUMNS: { key: EstadoActividad; label: string; color: string; icon: string }[] = [
-  { key: 'PENDIENTE', label: 'Pendiente', color: '#D97706', icon: '⏳' },
-  { key: 'EN_PROCESO', label: 'En Proceso', color: '#2563EB', icon: '🔄' },
-  { key: 'COMPLETADA', label: 'Completada', color: '#059669', icon: '✅' },
-  { key: 'CANCELADA', label: 'Cancelada', color: '#DC2626', icon: '❌' },
-];
+const ESTADOS = ['PENDIENTE', 'EN_PROCESO', 'COMPLETADA', 'CANCELADA'] as const;
 
 interface BoardScreenProps {
   onNavigate?: (screen: string, params?: any) => void;
+}
+
+function DroppableColumn({ estado, children }: { estado: EstadoActividad; children: React.ReactNode }) {
+  const { isOver, setNodeRef } = useDroppable({ id: `column-${estado}` });
+  const config = ESTADO_CONFIG[estado];
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        flex: 1,
+        minWidth: 280,
+        maxWidth: 380,
+        display: 'flex',
+        flexDirection: 'column',
+        background: COLORS.background,
+        borderRadius: RADIUS.xl,
+        border: `2px solid ${isOver ? config.color : COLORS.border}`,
+        overflow: 'hidden',
+        transition: `border-color ${TRANSITION.fast} ease, background ${TRANSITION.fast} ease`,
+        ...(isOver ? { background: `${config.color}08` } : {}),
+      }}
+    >
+      {children}
+    </div>
+  );
 }
 
 export default function BoardScreen({ onNavigate }: BoardScreenProps) {
@@ -35,15 +58,23 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
   const [selectedActividad, setSelectedActividad] = useState<Actividad | null>(null);
   const [showEstadoModal, setShowEstadoModal] = useState(false);
   const [changingEstado, setChangingEstado] = useState(false);
+  const [activeTab, setActiveTab] = useState<EstadoActividad>('PENDIENTE');
+  const [activeDragId, setActiveDragId] = useState<string | null>(null);
 
   const isEncargado = user?.rol === 'ENCARGADO' || user?.rol === 'ADMINISTRADOR';
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 8 },
+    })
+  );
 
   const getAvailableStates = (actividad: Actividad): EstadoActividad[] => {
     if (actividad.estado === 'COMPLETADA') return [];
     if (user?.rol === 'TRABAJADOR') {
       return [...WORKER_FLOW[actividad.estado]] as EstadoActividad[];
     }
-    return COLUMNS.filter((c) => c.key !== actividad.estado).map((c) => c.key);
+    return ESTADOS.filter((e) => e !== actividad.estado);
   };
 
   const handleCardClick = (actividad: Actividad) => {
@@ -76,24 +107,183 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
     }
   };
 
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveDragId(String(event.active.id));
+  };
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    setActiveDragId(null);
+    const { active, over } = event;
+    if (!over) return;
+
+    const actividad = actividades.find((a) => a.id === Number(String(active.id).replace('card-', '')));
+    if (!actividad) return;
+
+    const newEstado = String(over.id).replace('column-', '') as EstadoActividad;
+    if (newEstado === actividad.estado) return;
+
+    if (getAvailableStates(actividad).includes(newEstado)) {
+      try {
+        await updateEstado(actividad.id, newEstado);
+        toast.success(`"${actividad.titulo}" movida a ${ESTADO_CONFIG[newEstado]?.label}`);
+      } catch (err: any) {
+        toast.error(extractError(err).message);
+      }
+    }
+  };
+
   const getActivityCountByEstado = (estado: EstadoActividad) => {
     return actividades.filter((a) => a.estado === estado).length;
   };
 
   const totalActivities = actividades.length;
+  const draggedActividad = activeDragId ? actividades.find((a) => a.id === Number(activeDragId.replace('card-', ''))) : null;
+
+  const renderSkeleton = () => (
+    <div style={{
+      display: 'flex', gap: SPACE[4], flex: 1, overflowX: 'auto',
+      paddingBottom: SPACE[4], flexDirection: isMobile ? 'column' : 'row',
+    }}>
+      {(isMobile ? ESTADOS.filter((e) => e === activeTab) : ESTADOS).map((estado) => (
+        <div key={estado} style={{
+          flex: isMobile ? undefined : '1 1 0',
+          minWidth: isMobile ? undefined : 280,
+        }}>
+          <Skeleton height={20} width="50%" style={{ marginBottom: SPACE[4] }} />
+          {[1, 2, 3].map((i) => (
+            <div key={i} style={{ marginBottom: SPACE[3] }}>
+              <Skeleton height={130} borderRadius={RADIUS.xl} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+
+  const renderColumn = (estado: EstadoActividad) => {
+    const config = ESTADO_CONFIG[estado];
+    const colActividades = actividades.filter((a) => a.estado === estado);
+    const count = colActividades.length;
+
+    return (
+      <DroppableColumn key={estado} estado={estado}>
+        <div style={{
+          padding: `${SPACE[3] + 2}px ${SPACE[4]}`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottom: `1px solid ${COLORS.border}`,
+          background: COLORS.surface,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2] + 2 }}>
+            <div style={{
+              width: 32, height: 32, borderRadius: RADIUS.lg,
+              background: config.bg,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: TYPOGRAPHY.md,
+            }}>
+              {config.icon === 'clock' && <Icon name="clock" size={18} color={config.color} />}
+              {config.icon === 'activity' && <Icon name="activity" size={18} color={config.color} />}
+              {config.icon === 'check' && <Icon name="check-circle" size={18} color={config.color} />}
+              {config.icon === 'x' && <Icon name="x-circle" size={18} color={config.color} />}
+            </div>
+            <div>
+              <span style={{ fontWeight: 600, fontSize: TYPOGRAPHY.base, color: COLORS.text, display: 'block' }}>
+                {config.label}
+              </span>
+              <span style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textMuted }}>
+                {count} {count === 1 ? 'actividad' : 'actividades'}
+              </span>
+            </div>
+          </div>
+          <div style={{
+            minWidth: 24, height: 24, borderRadius: RADIUS.full,
+            background: count > 0 ? config.color : COLORS.border,
+            color: count > 0 ? COLORS.surface : COLORS.textMuted,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: TYPOGRAPHY.xs, fontWeight: 600,
+            padding: `0 ${SPACE[1] + 2}px`,
+          }}>
+            {count}
+          </div>
+        </div>
+
+        <div style={{
+          flex: 1, padding: SPACE[2], paddingTop: SPACE[1], overflowY: 'auto',
+          display: 'flex', flexDirection: 'column', gap: SPACE[2] + 2,
+          minHeight: isMobile ? 100 : 200,
+        }}>
+          {colActividades.length === 0 ? (
+            <div style={{
+              textAlign: 'center', padding: SPACE[8], color: COLORS.textMuted,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: SPACE[2],
+              flex: 1, justifyContent: 'center',
+            }}>
+              <div style={{
+                width: 48, height: 48, borderRadius: RADIUS.full,
+                background: COLORS.borderLight, display: 'flex', alignItems: 'center',
+                justifyContent: 'center', opacity: 0.5,
+              }}>
+                {config.icon === 'clock' && <Icon name="clock" size={24} color={COLORS.textMuted} />}
+                {config.icon === 'activity' && <Icon name="activity" size={24} color={COLORS.textMuted} />}
+                {config.icon === 'check' && <Icon name="check-circle" size={24} color={COLORS.textMuted} />}
+                {config.icon === 'x' && <Icon name="x-circle" size={24} color={COLORS.textMuted} />}
+              </div>
+              <span style={{ fontSize: TYPOGRAPHY.base }}>Sin actividades</span>
+              {isEncargado && (
+                <button
+                  onClick={() => onNavigate?.('CreateActivity')}
+                  style={{
+                    ...webButton.secondary,
+                    fontSize: TYPOGRAPHY.sm,
+                    padding: `${SPACE[1]}px ${SPACE[3]}px`,
+                    marginTop: SPACE[2],
+                  }}
+                >
+                  + Crear actividad
+                </button>
+              )}
+            </div>
+          ) : (
+            colActividades.map((actividad) => (
+              <div key={actividad.id} style={{ position: 'relative' }}>
+                <WebCard actividad={actividad} onClick={handleCardClick} />
+                {getAvailableStates(actividad).length > 0 && (
+                  <button
+                    onClick={(e) => handleEstadoClick(actividad, e)}
+                    style={{
+                      position: 'absolute', top: SPACE[2], right: SPACE[2],
+                      background: COLORS.surface,
+                      border: `1px solid ${COLORS.border}`, borderRadius: RADIUS.md,
+                      padding: `${SPACE[1]}px ${SPACE[2] + 2}px`, fontSize: TYPOGRAPHY.xs, fontWeight: 500,
+                      color: COLORS.textSecondary, cursor: 'pointer',
+                      transition: `all ${TRANSITION.fast}`,
+                    }}
+                  >
+                    Cambiar
+                  </button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </DroppableColumn>
+    );
+  };
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* Header */}
+      <style>{webAnimations.keyframes}</style>
+
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: isMobile ? 'stretch' : 'center',
-        marginBottom: 24,
-        gap: 12,
+        marginBottom: SPACE[4],
+        gap: SPACE[3],
         flexDirection: isMobile ? 'column' : 'row',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], width: isMobile ? '100%' : 'auto' }}>
           <input
             type="text"
             placeholder="Buscar actividades..."
@@ -102,14 +292,14 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
             style={{
               ...webForm.input,
               width: isMobile ? '100%' : 280,
-              padding: '10px 14px 10px 36px',
+              padding: `${SPACE[2] + 2}px ${SPACE[3] + 2}px ${SPACE[2] + 2}px 36px`,
               backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E")`,
               backgroundRepeat: 'no-repeat',
               backgroundPosition: '12px center',
             }}
           />
           {!isMobile && (
-            <span style={{ fontSize: 13, color: '#9CA3AF' }}>
+            <span style={{ fontSize: TYPOGRAPHY.base, color: COLORS.textMuted }}>
               {totalActivities} actividad{totalActivities !== 1 ? 'es' : ''}
             </span>
           )}
@@ -123,151 +313,89 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 6,
+              gap: SPACE[1] + 2,
             }}
           >
-            <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
+            <Icon name="add" size={16} color={COLORS.surface} />
             Nueva Actividad
           </button>
         )}
       </div>
 
-      {/* Board */}
-      {isLoading ? (
+      {isMobile && !isLoading && (
         <div style={{
-          display: 'flex', gap: 16, flex: 1, overflowX: 'auto',
-          paddingBottom: 16, flexDirection: isMobile ? 'column' : 'row',
+          display: 'flex', gap: SPACE[1], marginBottom: SPACE[4],
+          overflowX: 'auto', paddingBottom: SPACE[1],
         }}>
-          {(isMobile ? COLUMNS.slice(0, 1) : COLUMNS).map((col) => (
-            <div key={col.key} style={{ flex: isMobile ? undefined : '1 1 0', minWidth: isMobile ? undefined : 280 }}>
-              <Skeleton height={20} width="50%" style={{ marginBottom: 16 }} />
-              {[1, 2, 3].map((i) => (
-                <div key={i} style={{ marginBottom: 12 }}>
-                  <Skeleton height={130} borderRadius={10} />
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={{
-          display: 'flex', gap: 16, flex: 1, overflowX: isMobile ? 'visible' : 'auto',
-          overflowY: isMobile ? 'auto' : 'visible', paddingBottom: 16,
-          flexDirection: isMobile ? 'column' : 'row',
-        }}>
-          {COLUMNS.map((col) => {
-            const colActividades = actividades.filter((a) => a.estado === col.key);
-            const count = colActividades.length;
+          {ESTADOS.map((estado) => {
+            const config = ESTADO_CONFIG[estado];
+            const count = getActivityCountByEstado(estado);
+            const isActive = activeTab === estado;
             return (
-              <div key={col.key} style={{
-                flex: isMobile ? undefined : '1 1 0',
-                minWidth: isMobile ? undefined : 280,
-                maxWidth: isMobile ? undefined : 380,
-                display: 'flex',
-                flexDirection: 'column',
-                background: '#F9FAFB',
-                borderRadius: 12,
-                border: '1px solid #E5E7EB',
-                overflow: 'hidden',
-              }}>
-                {/* Column Header */}
-                <div style={{
-                  padding: '14px 16px',
+              <button
+                key={estado}
+                onClick={() => setActiveTab(estado)}
+                style={{
+                  padding: `${SPACE[2]}px ${SPACE[3]}px`,
+                  borderRadius: RADIUS.lg,
+                  border: `1px solid ${isActive ? config.color : COLORS.border}`,
+                  background: isActive ? config.bg : COLORS.surface,
+                  color: isActive ? config.color : COLORS.textSecondary,
+                  fontSize: TYPOGRAPHY.sm,
+                  fontWeight: isActive ? 600 : 400,
+                  cursor: 'pointer',
+                  transition: `all ${TRANSITION.fast}`,
+                  whiteSpace: 'nowrap',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  borderBottom: '1px solid #E5E7EB',
-                  background: '#fff',
+                  gap: SPACE[1],
+                }}
+              >
+                {config.label}
+                <span style={{
+                  background: isActive ? config.color : COLORS.borderLight,
+                  color: isActive ? COLORS.surface : COLORS.textMuted,
+                  borderRadius: RADIUS.full,
+                  padding: `0 ${SPACE[1] + 2}px`,
+                  fontSize: TYPOGRAPHY.xs,
+                  fontWeight: 600,
+                  minWidth: 20,
+                  textAlign: 'center',
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{
-                      width: 32, height: 32, borderRadius: 8,
-                      background: `${col.color}12`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 14,
-                    }}>
-                      {col.icon}
-                    </div>
-                    <div>
-                      <span style={{ fontWeight: 600, fontSize: 13, color: '#111827', display: 'block' }}>
-                        {col.label}
-                      </span>
-                      <span style={{ fontSize: 11, color: '#9CA3AF' }}>
-                        {count} {count === 1 ? 'actividad' : 'actividades'}
-                      </span>
-                    </div>
-                  </div>
-                  <div style={{
-                    minWidth: 24, height: 24, borderRadius: 12,
-                    background: count > 0 ? col.color : '#E5E7EB',
-                    color: count > 0 ? '#fff' : '#9CA3AF',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 11, fontWeight: 600,
-                    padding: '0 6px',
-                  }}>
-                    {count}
-                  </div>
-                </div>
-
-                {/* Cards container */}
-                <div style={{
-                  flex: 1, padding: '12px', overflowY: 'auto',
-                  display: 'flex', flexDirection: 'column', gap: 10,
-                  minHeight: isMobile ? 100 : 200,
-                }}>
-                  {colActividades.length === 0 ? (
-                    <div style={{
-                      textAlign: 'center', padding: 32, color: '#9CA3AF',
-                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
-                      flex: 1, justifyContent: 'center',
-                    }}>
-                      <div style={{
-                        width: 48, height: 48, borderRadius: 24,
-                        background: '#F3F4F6', display: 'flex', alignItems: 'center',
-                        justifyContent: 'center', fontSize: 20, opacity: 0.5,
-                      }}>
-                        {col.icon}
-                      </div>
-                      <span style={{ fontSize: 13 }}>Sin actividades</span>
-                    </div>
-                  ) : (
-                    colActividades.map((actividad) => (
-                      <div key={actividad.id} style={{ position: 'relative' }}>
-                        <WebCard actividad={actividad} onClick={handleCardClick} />
-                        {getAvailableStates(actividad).length > 0 && (
-                          <button
-                            onClick={(e) => handleEstadoClick(actividad, e)}
-                            style={{
-                              position: 'absolute', top: 8, right: 8,
-                              background: '#fff',
-                              border: '1px solid #E5E7EB', borderRadius: 6,
-                              padding: '4px 10px', fontSize: 11, fontWeight: 500,
-                              color: '#6B7280', cursor: 'pointer',
-                              transition: 'all 0.15s',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = '#F3F4F6';
-                              e.currentTarget.style.borderColor = '#D1D5DB';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = '#fff';
-                              e.currentTarget.style.borderColor = '#E5E7EB';
-                            }}
-                          >
-                            Cambiar
-                          </button>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+                  {count}
+                </span>
+              </button>
             );
           })}
         </div>
       )}
 
-      {/* Estado change modal */}
+      {isLoading ? (
+        renderSkeleton()
+      ) : (
+        <DndContext
+          sensors={sensors}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+        >
+          <div style={{
+            display: 'flex', gap: SPACE[4], flex: 1, overflowX: isMobile ? 'visible' : 'auto',
+            overflowY: isMobile ? 'auto' : 'visible', paddingBottom: SPACE[4],
+            flexDirection: isMobile ? 'column' : 'row',
+          }}>
+            {(isMobile ? [activeTab] : ESTADOS).map(renderColumn)}
+          </div>
+
+          <DragOverlay>
+            {draggedActividad && (
+              <div style={{ opacity: 0.9, transform: 'rotate(3deg)' }}>
+                <WebCard actividad={draggedActividad} onClick={() => {}} isDragging />
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
+      )}
+
       <WebModal
         visible={showEstadoModal}
         title="Cambiar Estado"
@@ -277,10 +405,31 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
       >
         {selectedActividad && (
           <>
-            <p style={{ fontSize: 14, color: COLORS.textSecondary, marginBottom: 16 }}>
+            <p style={{ fontSize: TYPOGRAPHY.md, color: COLORS.textSecondary, marginBottom: SPACE[4] }}>
               {selectedActividad.titulo}
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+
+            <div style={{ marginBottom: SPACE[3] }}>
+              <div style={{ fontSize: TYPOGRAPHY.xs, fontWeight: 500, color: COLORS.textMuted, marginBottom: SPACE[1] }}>Estado actual</div>
+              <div style={{
+                display: 'inline-flex', alignItems: 'center', gap: SPACE[2],
+                padding: `${SPACE[1] + 2}px ${SPACE[3]}px`, borderRadius: RADIUS.md,
+                background: `${ESTADO_CONFIG[selectedActividad.estado]?.color}12`,
+                border: `1px solid ${ESTADO_CONFIG[selectedActividad.estado]?.color}30`,
+              }}>
+                <div style={{ width: 8, height: 8, borderRadius: RADIUS.full, background: ESTADO_CONFIG[selectedActividad.estado]?.color }} />
+                <span style={{ fontSize: TYPOGRAPHY.sm, fontWeight: 500, color: ESTADO_CONFIG[selectedActividad.estado]?.color }}>
+                  {ESTADO_CONFIG[selectedActividad.estado]?.label}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'center', margin: `${SPACE[2]}px 0` }}>
+              <Icon name="chevron-down" size={18} color={COLORS.textMuted} />
+            </div>
+
+            <div style={{ fontSize: TYPOGRAPHY.xs, fontWeight: 500, color: COLORS.textMuted, marginBottom: SPACE[2] }}>Cambiar a</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[2] }}>
               {getAvailableStates(selectedActividad).map((estado) => {
                 const config = ESTADO_CONFIG[estado];
                 return (
@@ -289,22 +438,34 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
                     onClick={() => handleConfirmEstado(estado)}
                     disabled={changingEstado}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 12,
-                      padding: '14px 16px', border: '1px solid #E5E7EB',
-                      borderRadius: 8, background: '#fff',
+                      display: 'flex', alignItems: 'center', gap: SPACE[3],
+                      padding: `${SPACE[3]}px ${SPACE[4]}`,
+                      border: `1px solid ${config.color}40`,
+                      borderRadius: RADIUS.lg,
+                      background: `${config.color}08`,
                       cursor: changingEstado ? 'not-allowed' : 'pointer',
-                      textAlign: 'left', transition: 'all 0.15s',
+                      textAlign: 'left',
+                      transition: `all ${TRANSITION.fast}`,
                       opacity: changingEstado ? 0.6 : 1,
                     }}
-                    onMouseEnter={(e) => { if (!changingEstado) e.currentTarget.style.background = '#F9FAFB'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = '#fff'; }}
+                    onMouseEnter={(e) => { if (!changingEstado) e.currentTarget.style.background = `${config.color}18`; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = `${config.color}08`; }}
                   >
                     <div style={{
-                      width: 10, height: 10, borderRadius: 5, background: config.color,
-                    }} />
-                    <span style={{ fontSize: 14, fontWeight: 500, color: COLORS.text }}>
-                      {config.label}
-                    </span>
+                      width: 36, height: 36, borderRadius: RADIUS.lg,
+                      background: `${config.color}18`,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                    }}>
+                      <Icon name={config.icon === 'clock' ? 'clock' : config.icon === 'activity' ? 'activity' : config.icon === 'check' ? 'check-circle' : 'x-circle'} size={18} color={config.color} />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: TYPOGRAPHY.md, fontWeight: 600, color: COLORS.text }}>
+                        {config.label}
+                      </div>
+                      <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textSecondary, marginTop: 2 }}>
+                        Mover actividad a este estado
+                      </div>
+                    </div>
                   </button>
                 );
               })}

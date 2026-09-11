@@ -1,34 +1,86 @@
 export const COLORS = {
-  primary: '#111827',
-  primaryLight: '#E5E7EB',
-  primaryDark: '#030712',
-  background: '#F9FAFB',
+  primary: '#312E81',
+  primaryLight: '#E0E7FF',
+  primaryDark: '#1E1B4B',
+  background: '#F8FAFC',
   surface: '#FFFFFF',
-  error: '#DC2626',
+  error: '#EF4444',
   errorLight: '#FEF2F2',
   errorBorder: '#FECACA',
-  success: '#059669',
+  success: '#10B981',
   successLight: '#D1FAE5',
   successBorder: '#A7F3D0',
-  warning: '#D97706',
+  warning: '#F59E0B',
   warningLight: '#FFFBEB',
-  info: '#2563EB',
-  infoLight: '#EFF6FF',
-  text: '#111827',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  borderLight: '#F3F4F6',
-  inputBg: '#F9FAFB',
-  disabled: '#D1D5DB',
-  overlay: 'rgba(0,0,0,0.4)',
+  info: '#4F46E5',
+  infoLight: '#EEF2FF',
+  text: '#1E293B',
+  textDark: '#374151',
+  textSecondary: '#64748B',
+  textMuted: '#94A3B8',
+  border: '#E2E8F0',
+  borderLight: '#F1F5F9',
+  inputBg: '#F8FAFC',
+  disabled: '#CBD5E1',
+  overlay: 'rgba(15,23,42,0.4)',
+  surfaceDark: '#1F2937',
+} as const;
+
+export const ALERT_COLORS = {
+  success: { color: COLORS.success, bg: COLORS.successLight, border: COLORS.successBorder, icon: '✓' },
+  error: { color: COLORS.error, bg: COLORS.errorLight, border: COLORS.errorBorder, icon: '✕' },
+  warning: { color: COLORS.warning, bg: COLORS.warningLight, border: '#FCD34D', icon: '!' },
+  info: { color: COLORS.info, bg: COLORS.infoLight, border: '#C7D2FE', icon: 'i' },
+} as const;
+
+export const TYPOGRAPHY = {
+  xs: 11,
+  sm: 12,
+  base: 13,
+  md: 14,
+  lg: 16,
+  xl: 18,
+  '2xl': 22,
+  '3xl': 32,
+} as const;
+
+export const SPACE = {
+  1: 4,
+  2: 8,
+  3: 12,
+  4: 16,
+  5: 20,
+  6: 24,
+  7: 32,
+  8: 40,
+} as const;
+
+export const SHADOWS = {
+  sm: '0 1px 2px rgba(0,0,0,0.05)',
+  md: '0 4px 12px rgba(0,0,0,0.08)',
+  lg: '0 8px 24px rgba(0,0,0,0.08)',
+  xl: '0 20px 60px rgba(0,0,0,0.15)',
+} as const;
+
+export const RADIUS = {
+  sm: 4,
+  md: 6,
+  lg: 8,
+  xl: 10,
+  full: 9999,
+} as const;
+
+export const TRANSITION = {
+  fast: '0.15s',
+  normal: '0.2s',
+  slow: '0.3s',
 } as const;
 
 export const ESTADO_CONFIG = {
-  PENDIENTE: { label: 'Pendiente', color: '#D97706' },
-  EN_PROCESO: { label: 'En Proceso', color: '#2563EB' },
-  COMPLETADA: { label: 'Completada', color: '#059669' },
-  CANCELADA: { label: 'Cancelada', color: '#DC2626' },
+  PENDIENTE: { label: 'Pendiente', color: '#F59E0B', bg: '#FFFBEB', icon: 'clock' as const },
+  EN_PROCESO: { label: 'En Proceso', color: '#3B82F6', bg: '#EFF6FF', icon: 'activity' as const },
+  COMPLETADA: { label: 'Completada', color: '#10B981', bg: '#D1FAE5', icon: 'check' as const },
+  CANCELADA: { label: 'Cancelada', color: '#EF4444', bg: '#FEF2F2', icon: 'x' as const },
 } as const;
 
 export const WORKER_FLOW = {
@@ -39,13 +91,7 @@ export const WORKER_FLOW = {
 } as const;
 
 export const ROL_CONFIG = {
-  ADMINISTRADOR: { label: 'Administrador', color: '#DC2626', bg: '#FEF2F2' },
-  ENCARGADO: { label: 'Encargado', color: '#D97706', bg: '#FFFBEB' },
-  TRABAJADOR: { label: 'Trabajador', color: '#059669', bg: '#D1FAE5' },
-} as const;
-
-export const ROL_LABELS = {
-  ADMINISTRADOR: 'Administrador',
-  ENCARGADO: 'Encargado',
-  TRABAJADOR: 'Trabajador',
+  ADMINISTRADOR: { label: 'Administrador', color: '#EF4444', bg: '#FEF2F2' },
+  ENCARGADO: { label: 'Encargado', color: '#F59E0B', bg: '#FFFBEB' },
+  TRABAJADOR: { label: 'Trabajador', color: '#10B981', bg: '#D1FAE5' },
 } as const;
