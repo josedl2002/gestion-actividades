@@ -23,7 +23,7 @@
     "db:seed": "npx tsx prisma/seed.ts"
   },
   "prisma": {
-    "seed": "npx tsx prisma/seed.ts"
+    "seed": "bash -c 'set -a && source .env && npx tsx ./prisma/seed.ts'"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
