@@ -1,0 +1,64 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env*.local
+
+# Build
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Test coverage
+coverage/
+*.lcov
+
+# Tests
+__tests__/
+*.spec.ts
+*.e2e-spec.ts
+
+# Deploy
+deploy/
+.Deploy*
+*.deploy
+serverless.yml
+.DS_Store
+start.sh
+
+# Documentation (generated)
+*.md
+!README.md
+
+# Uploads
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Expo
+mobile/.expo/
+mobile/web-build/
+mobile/expo-env.d.ts
+mobile/.kotlin/
+mobile/ios/
+mobile/android/
+mobile/*.tsbuildinfo
+mobile/*.orig.*
+
+# EAS
+mobile/eas.json
