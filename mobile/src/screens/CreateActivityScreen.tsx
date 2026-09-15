@@ -45,6 +45,10 @@ export default function CreateActivityScreen() {
   const handleSubmit = () => {
     if (!titulo.trim()) { alert({ type: 'warning', title: 'El título es requerido' }); return; }
     if (!fechaInicio) { alert({ type: 'warning', title: 'La fecha de inicio es requerida' }); return; }
+    if (fechaFin && new Date(fechaFin) < new Date(fechaInicio)) {
+      alert({ type: 'warning', title: 'La fecha fin no puede ser anterior a la inicio' });
+      return;
+    }
     mutation.mutate();
   };
 

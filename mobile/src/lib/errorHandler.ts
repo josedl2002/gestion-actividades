@@ -32,6 +32,13 @@ export function extractError(err: any): ParsedError {
 
   if (data?.message) {
     const msg = Array.isArray(data.message) ? data.message[0] : data.message;
+    if (status === 403 && msg.includes('estado terminal')) {
+      return {
+        message: 'Esta actividad está cerrada. Reábrela para editarla.',
+        severity: 'warning',
+        statusCode: 403,
+      };
+    }
     return {
       message: msg,
       severity: status >= 500 ? 'error' : 'warning',

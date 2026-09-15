@@ -26,18 +26,20 @@ const webStorage: StorageAdapter = {
   },
 };
 
+const getAsyncStorage = () => {
+  const mod = require('@react-native-async-storage/async-storage');
+  return mod.default || mod;
+};
+
 const nativeStorage: StorageAdapter = {
   getItem: async (key) => {
-    const SecureStore = require('expo-secure-store');
-    return SecureStore.getItemAsync(key);
+    return getAsyncStorage().getItem(key);
   },
   setItem: async (key, value) => {
-    const SecureStore = require('expo-secure-store');
-    return SecureStore.setItemAsync(key, value);
+    return getAsyncStorage().setItem(key, value);
   },
   deleteItem: async (key) => {
-    const SecureStore = require('expo-secure-store');
-    return SecureStore.deleteItemAsync(key);
+    return getAsyncStorage().removeItem(key);
   },
 };
 

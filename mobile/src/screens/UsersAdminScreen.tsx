@@ -140,10 +140,10 @@ export default function UsersAdminScreen() {
             keyExtractor={(item) => String(item.id)}
             renderItem={({ item }) => (
               <View style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>{item.nombre[0]}{item.apellido[0]}</Text>
-                  </View>
+                 <View style={styles.cardHeader}>
+                   <View style={styles.avatar}>
+                     <Text style={styles.avatarText}>{item.nombre?.[0] || '?'}{item.apellido?.[0] || '?'}</Text>
+                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.name}>{item.nombre} {item.apellido}</Text>
                     <Text style={styles.email}>{item.email}</Text>

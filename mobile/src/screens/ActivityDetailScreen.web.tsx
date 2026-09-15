@@ -215,7 +215,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
   };
 
   const getAvailableStates = (): EstadoActividad[] => {
-    if (actividad.estado === 'COMPLETADA') return [];
+    if (['COMPLETADA', 'CANCELADA'].includes(actividad.estado)) return [];
     if (user?.rol === 'TRABAJADOR') {
       const flow: Record<string, EstadoActividad[]> = {
         PENDIENTE: ['EN_PROCESO'],
@@ -254,7 +254,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
             </p>
           )}
         </div>
-        {isEncargado && (
+        {isEncargado && !['COMPLETADA', 'CANCELADA'].includes(actividad.estado) && (
           <div style={{ display: 'flex', gap: SPACE[2], alignItems: 'center' }}>
             <button
               onClick={() => onNavigate?.('EditActivity', { id: activityId })}
@@ -375,10 +375,10 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                   width: 36, height: 36, borderRadius: RADIUS.full,
                   background: COLORS.borderLight, color: COLORS.text,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontWeight: 500, fontSize: TYPOGRAPHY.sm, flexShrink: 0,
-                }}>
-                  {t.nombre[0]}{t.apellido[0]}
-                </div>
+                   fontWeight: 500, fontSize: TYPOGRAPHY.sm, flexShrink: 0,
+                 }}>
+                   {t.nombre?.[0] || '?'}{t.apellido?.[0] || '?'}
+                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 500, fontSize: TYPOGRAPHY.base, color: COLORS.text }}>{t.nombre} {t.apellido}</div>
                   <div style={{ fontSize: TYPOGRAPHY.xs, color: COLORS.textSecondary }}>{t.email}</div>
@@ -799,10 +799,10 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                     width: 24, height: 24, borderRadius: RADIUS.full,
                     background: COLORS.borderLight, color: COLORS.text,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 10, fontWeight: 500, flexShrink: 0,
-                  }}>
-                    {t.nombre[0]}{t.apellido[0]}
-                  </div>
+                     fontSize: 10, fontWeight: 500, flexShrink: 0,
+                   }}>
+                     {t.nombre?.[0] || '?'}{t.apellido?.[0] || '?'}
+                   </div>
                   <span style={{ fontSize: TYPOGRAPHY.sm, color: COLORS.text }}>{t.nombre} {t.apellido}</span>
                 </div>
               ))}
@@ -895,10 +895,10 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                     width: 28, height: 28, borderRadius: RADIUS.full,
                     background: COLORS.primary, color: COLORS.surface,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontWeight: 600, fontSize: 10, flexShrink: 0,
-                  }}>
-                    {w.nombre[0]}{w.apellido[0]}
-                  </div>
+                     fontWeight: 600, fontSize: 10, flexShrink: 0,
+                   }}>
+                     {w.nombre?.[0] || '?'}{w.apellido?.[0] || '?'}
+                   </div>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: TYPOGRAPHY.sm, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {w.nombre} {w.apellido}

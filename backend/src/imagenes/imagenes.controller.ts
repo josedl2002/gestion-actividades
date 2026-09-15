@@ -18,6 +18,8 @@ import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { ActividadInvolvedGuard } from '../common/guards/actividad-involved.guard';
 import { ImagenesService } from './imagenes.service';
 import { Request } from 'express';
 import { v4 as uuidv4 } from 'uuid';
@@ -32,7 +34,7 @@ const MIME_TO_EXT: Record<string, string> = {
 
 @ApiTags('Imágenes')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, ActividadInvolvedGuard)
 @Controller()
 export class ImagenesController {
   constructor(private readonly imagenesService: ImagenesService) {}

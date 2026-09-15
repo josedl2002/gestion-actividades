@@ -1,7 +1,23 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
 
 const prisma = new PrismaClient();
+
+function generatePassword(): string {
+  const length = 16;
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+  let password = '';
+  const randomBytes = crypto.randomBytes(length);
+  for (let i = 0; i < length; i++) {
+    password += chars[randomBytes[i] % chars.length];
+  }
+  // Ensure at least one uppercase, one lowercase, one digit
+  if (!/[A-Z]/.test(password)) password = 'A' + password.slice(1);
+  if (!/[a-z]/.test(password)) password = password.slice(0, 1) + 'a' + password.slice(2);
+  if (!/\d/.test(password)) password = password.slice(0, 2) + '3' + password.slice(3);
+  return password;
+}
 
 async function main() {
   const adminEmail = 'admin@sistema.com';
@@ -11,7 +27,8 @@ async function main() {
     return;
   }
 
-  const passwordHash = await bcrypt.hash('admin123', 10);
+  const adminPassword = generatePassword();
+  const passwordHash = await bcrypt.hash(adminPassword, 12);
   const admin = await prisma.usuarios.create({
     data: {
       nombre: 'Admin',
@@ -21,10 +38,11 @@ async function main() {
       rol: 'ADMINISTRADOR',
     },
   });
-  console.log(`✅ Usuario admin creado: ${adminEmail} / admin123 (ID: ${admin.id})`);
+  console.log(`✅ Usuario admin creado: ${adminEmail} / ${adminPassword} (ID: ${admin.id})`);
 
   const encargadoEmail = 'encargado@sistema.com';
-  const encargadoHash = await bcrypt.hash('encargado123', 10);
+  const encargadoPassword = generatePassword();
+  const encargadoHash = await bcrypt.hash(encargadoPassword, 12);
   const encargado = await prisma.usuarios.create({
     data: {
       nombre: 'Carlos',
@@ -34,10 +52,11 @@ async function main() {
       rol: 'ENCARGADO',
     },
   });
-  console.log(`✅ Usuario encargado creado: ${encargadoEmail} / encargado123 (ID: ${encargado.id})`);
+  console.log(`✅ Usuario encargado creado: ${encargadoEmail} / ${encargadoPassword} (ID: ${encargado.id})`);
 
   const trabajadorEmail = 'trabajador@sistema.com';
-  const trabajadorHash = await bcrypt.hash('trabajador123', 10);
+  const trabajadorPassword = generatePassword();
+  const trabajadorHash = await bcrypt.hash(trabajadorPassword, 12);
   const trabajadorUser = await prisma.usuarios.create({
     data: {
       nombre: 'María',
@@ -47,7 +66,7 @@ async function main() {
       rol: 'TRABAJADOR',
     },
   });
-  console.log(`✅ Usuario trabajador creado: ${trabajadorEmail} / trabajador123 (ID: ${trabajadorUser.id})`);
+  console.log(`✅ Usuario trabajador creado: ${trabajadorEmail} / ${trabajadorPassword} (ID: ${trabajadorUser.id})`);
 
   const trabajador = await prisma.trabajadores.create({
     data: {
@@ -59,10 +78,10 @@ async function main() {
   });
   console.log(`✅ Registro en tabla trabajadores creado (ID: ${trabajador.id})`);
 
-  console.log('\n📋 Resumen de credenciales:');
-  console.log('  ADMINISTRADOR: admin@sistema.com / admin123');
-  console.log('  ENCARGADO:     encargado@sistema.com / encargado123');
-  console.log('  TRABAJADOR:    trabajador@sistema.com / trabajador123');
+  console.log('\n📋 Resumen de credenciales (guárdalas de forma segura):');
+  console.log(`  ADMINISTRADOR: ${adminEmail} / ${adminPassword}`);
+  console.log(`  ENCARGADO:     ${encargadoEmail} / ${encargadoPassword}`);
+  console.log(`  TRABAJADOR:    ${trabajadorEmail} / ${trabajadorPassword}`);
 }
 
 main()
