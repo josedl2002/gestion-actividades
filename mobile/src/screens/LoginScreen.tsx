@@ -149,12 +149,6 @@ export default function LoginScreen() {
             )}
           </TouchableOpacity>
 
-          <View style={styles.hintBox}>
-            <Text style={styles.hintTitle}>Credenciales de prueba:</Text>
-            <Text style={styles.hintText}>Admin: admin@sistema.com / admin123</Text>
-            <Text style={styles.hintText}>Encargado: encargado@sistema.com / encargado123</Text>
-            <Text style={styles.hintText}>Trabajador: trabajador@sistema.com / trabajador123</Text>
-          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
