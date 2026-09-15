@@ -8,6 +8,7 @@ node_modules/
 # Build
 dist/
 build/
+*.tsbuildinfo
 
 # Logs
 *.log
@@ -45,6 +46,7 @@ start.sh
 # Documentation (generated)
 *.md
 !README.md
+docs/generate_manuals.py
 
 # Uploads
 backend/uploads/*
