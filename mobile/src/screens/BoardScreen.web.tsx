@@ -60,6 +60,9 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
   const [changingEstado, setChangingEstado] = useState(false);
   const [activeTab, setActiveTab] = useState<EstadoActividad>('PENDIENTE');
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
+  const [dragConfirmActividad, setDragConfirmActividad] = useState<Actividad | null>(null);
+  const [dragConfirmEstado, setDragConfirmEstado] = useState<EstadoActividad | null>(null);
+  const [dragConfirmLoading, setDragConfirmLoading] = useState(false);
 
   const isEncargado = user?.rol === 'ENCARGADO' || user?.rol === 'ADMINISTRADOR';
 
@@ -111,7 +114,7 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
     setActiveDragId(String(event.active.id));
   };
 
-  const handleDragEnd = async (event: DragEndEvent) => {
+  const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragId(null);
     const { active, over } = event;
     if (!over) return;
@@ -123,13 +126,29 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
     if (newEstado === actividad.estado) return;
 
     if (getAvailableStates(actividad).includes(newEstado)) {
-      try {
-        await updateEstado(actividad.id, newEstado);
-        toast.success(`"${actividad.titulo}" movida a ${ESTADO_CONFIG[newEstado]?.label}`);
-      } catch (err: any) {
-        toast.error(extractError(err).message);
-      }
+      setDragConfirmActividad(actividad);
+      setDragConfirmEstado(newEstado);
     }
+  };
+
+  const handleDragConfirm = async () => {
+    if (!dragConfirmActividad || !dragConfirmEstado) return;
+    setDragConfirmLoading(true);
+    try {
+      await updateEstado(dragConfirmActividad.id, dragConfirmEstado);
+      toast.success(`"${dragConfirmActividad.titulo}" movida a ${ESTADO_CONFIG[dragConfirmEstado]?.label}`);
+    } catch (err: any) {
+      toast.error(extractError(err).message);
+    } finally {
+      setDragConfirmLoading(false);
+      setDragConfirmActividad(null);
+      setDragConfirmEstado(null);
+    }
+  };
+
+  const handleDragCancel = () => {
+    setDragConfirmActividad(null);
+    setDragConfirmEstado(null);
   };
 
   const getActivityCountByEstado = (estado: EstadoActividad) => {
@@ -471,6 +490,63 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
               })}
             </div>
           </>
+        )}
+      </WebModal>
+
+      <WebModal
+        visible={!!dragConfirmActividad}
+        title="Confirmar cambio de estado"
+        onClose={handleDragCancel}
+        size="sm"
+        loading={dragConfirmLoading}
+        footer={
+          <>
+            <button
+              onClick={handleDragCancel}
+              style={{
+                padding: '8px 16px', borderRadius: 8, border: `1px solid ${COLORS.border}`,
+                background: COLORS.surface, color: COLORS.text, cursor: 'pointer', fontSize: 13, fontWeight: 500,
+              }}
+              disabled={dragConfirmLoading}
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleDragConfirm}
+              style={{
+                padding: '8px 16px', borderRadius: 8, border: 'none',
+                background: COLORS.primary, color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600,
+              }}
+              disabled={dragConfirmLoading}
+            >
+              {dragConfirmLoading ? 'Moviendo...' : 'Confirmar'}
+            </button>
+          </>
+        }
+      >
+        {dragConfirmActividad && dragConfirmEstado && (
+          <div style={{ textAlign: 'center', padding: '8px 0' }}>
+            <p style={{ fontSize: 15, color: COLORS.text, marginBottom: 12 }}>
+              Mover <strong>"{dragConfirmActividad.titulo}"</strong>
+            </p>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 14 }}>
+              <span style={{
+                padding: '4px 10px', borderRadius: 6, fontWeight: 600, fontSize: 12,
+                background: `${ESTADO_CONFIG[dragConfirmActividad.estado]?.color}18`,
+                color: ESTADO_CONFIG[dragConfirmActividad.estado]?.color,
+              }}>
+                {ESTADO_CONFIG[dragConfirmActividad.estado]?.label}
+              </span>
+              <span style={{ color: COLORS.textMuted }}>→</span>
+              <span style={{
+                padding: '4px 10px', borderRadius: 6, fontWeight: 600, fontSize: 12,
+                background: `${ESTADO_CONFIG[dragConfirmEstado]?.color}18`,
+                color: ESTADO_CONFIG[dragConfirmEstado]?.color,
+              }}>
+                {ESTADO_CONFIG[dragConfirmEstado]?.label}
+              </span>
+            </div>
+          </div>
         )}
       </WebModal>
     </div>
