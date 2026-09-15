@@ -16,6 +16,8 @@ async function bootstrap() {
     mkdirSync(uploadsDir, { recursive: true });
   }
 
+  const isProduction = process.env.NODE_ENV === 'production';
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   const allowedOrigins = process.env.CORS_ORIGINS
@@ -29,18 +31,41 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
-  app.use(helmet({
-    contentSecurityPolicy: false,
-    crossOriginEmbedderPolicy: false,
-    crossOriginResourcePolicy: false,
-    crossOriginOpenerPolicy: false,
-  }));
+  if (isProduction) {
+    app.use(helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          imgSrc: ["'self'", 'data:', 'blob:', 'cross-origin:'],
+        },
+      },
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }));
+  } else {
+    app.use(helmet({
+      contentSecurityPolicy: false,
+      crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: false,
+      crossOriginOpenerPolicy: false,
+    }));
+  }
 
+  const loginRateLimit = isProduction ? 10 : 200;
   app.use('/auth/login', rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 10,
+    max: loginRateLimit,
     message: { statusCode: 429, message: ['Demasiados intentos. Intenta de nuevo en 15 minutos.'] },
   }));
+
+  if (isProduction) {
+    app.use(rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 100,
+      message: { statusCode: 429, message: ['Demasiadas peticiones. Intenta de nuevo más tarde.'] },
+      standardHeaders: true,
+      legacyHeaders: false,
+    }));
+  }
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -64,18 +89,22 @@ async function bootstrap() {
 
   app.useStaticAssets(join(__dirname, '..', 'uploads'), { prefix: '/uploads' });
 
-  const config = new DocumentBuilder()
-    .setTitle('API Gestión de Actividades')
-    .setDescription('Sistema de gestión de actividades estilo Jira')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  if (!isProduction) {
+    const config = new DocumentBuilder()
+      .setTitle('API Gestión de Actividades')
+      .setDescription('Sistema de gestión de actividades estilo Jira')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api', app, document);
+  }
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
   console.log(`🚀 Backend running on http://localhost:${port}`);
-  console.log(`📚 Swagger docs at http://localhost:${port}/api`);
+  if (!isProduction) {
+    console.log(`📚 Swagger docs at http://localhost:${port}/api`);
+  }
 }
 bootstrap();

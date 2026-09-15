@@ -44,5 +44,10 @@
     "@types/react": "~18.3.0",
     "typescript": "^5.3.0"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@xmldom/xmldom": "0.9.12",
+    "tar": "7.5.22",
+    "uuid": "11.1.1"
+  }
 }

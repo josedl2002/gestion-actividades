@@ -13,6 +13,7 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
+import { ActividadInvolvedGuard } from '../common/guards/actividad-involved.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { ResultadosService } from './resultados.service';
 import { CreateResultadoDto, UpdateResultadoDto } from './dto/resultado.dto';
@@ -20,7 +21,7 @@ import { Request } from 'express';
 
 @ApiTags('Resultados')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, ActividadInvolvedGuard)
 @Controller('actividades/:id/resultados')
 export class ResultadosController {
   constructor(private readonly resultadosService: ResultadosService) {}

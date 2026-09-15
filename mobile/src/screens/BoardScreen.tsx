@@ -166,7 +166,7 @@ export default function BoardScreen() {
           <View style={styles.avatarRow}>
             {actividad.trabajadores.slice(0, 3).map((t) => (
               <View key={t.id} style={styles.avatar}>
-                <Text style={styles.avatarText}>{t.nombre[0]}{t.apellido[0]}</Text>
+                <Text style={styles.avatarText}>{t.nombre?.[0] || '?'}{t.apellido?.[0] || '?'}</Text>
               </View>
             ))}
             {actividad.trabajadores.length > 3 && (

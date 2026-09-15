@@ -31,6 +31,14 @@ export class ActividadesService {
     private gateway: ActivitiesGateway,
   ) {}
 
+  private async resolveTrabajadorId(usuarioId: number): Promise<bigint | null> {
+    const trabajador = await this.prisma.trabajadores.findUnique({
+      where: { usuario_id: BigInt(usuarioId) },
+      select: { id: true },
+    });
+    return trabajador?.id ?? null;
+  }
+
   async findAll(
     usuarioId: number,
     rol: string,
@@ -63,7 +71,11 @@ export class ActividadesService {
     if (rol === 'ENCARGADO') {
       where.encargado_id = BigInt(usuarioId);
     } else if (rol === 'TRABAJADOR') {
-      where.actividad_trabajador = { some: { trabajador_id: BigInt(usuarioId) } };
+      const trabajadorId = await this.resolveTrabajadorId(usuarioId);
+      if (!trabajadorId) {
+        return { data: [], total: 0, page, limit, totalPages: 0 };
+      }
+      where.actividad_trabajador = { some: { trabajador_id: trabajadorId } };
     }
 
     const [actividades, total] = await Promise.all([
@@ -147,11 +159,15 @@ export class ActividadesService {
         throw new ForbiddenException('No tienes acceso a esta actividad');
       }
       if (rol === 'TRABAJADOR') {
+        const trabajadorId = await this.resolveTrabajadorId(usuarioId);
+        if (!trabajadorId) {
+          throw new ForbiddenException('No estás asignado a esta actividad');
+        }
         const isAssigned = await this.prisma.actividad_trabajador.findUnique({
           where: {
             actividad_id_trabajador_id: {
               actividad_id: BigInt(id),
-              trabajador_id: BigInt(usuarioId),
+              trabajador_id: trabajadorId,
             },
           },
         });
@@ -254,11 +270,15 @@ export class ActividadesService {
     }
 
     if (rol === 'TRABAJADOR') {
+      const trabajadorId = await this.resolveTrabajadorId(usuarioId);
+      if (!trabajadorId) {
+        throw new ForbiddenException('No estás asignado a esta actividad');
+      }
       const isAssigned = await this.prisma.actividad_trabajador.findUnique({
         where: {
           actividad_id_trabajador_id: {
             actividad_id: BigInt(id),
-            trabajador_id: BigInt(usuarioId),
+            trabajador_id: trabajadorId,
           },
         },
       });
@@ -304,7 +324,11 @@ export class ActividadesService {
     const where: any = { activo: true };
     if (rol === 'ENCARGADO') where.encargado_id = BigInt(usuarioId);
     else if (rol === 'TRABAJADOR') {
-      where.actividad_trabajador = { some: { trabajador_id: BigInt(usuarioId) } };
+      const trabajadorId = await this.resolveTrabajadorId(usuarioId);
+      if (!trabajadorId) {
+        return { total: 0, pendientes: 0, enProceso: 0, completadas: 0, canceladas: 0 };
+      }
+      where.actividad_trabajador = { some: { trabajador_id: trabajadorId } };
     }
 
     const [total, pendientes, enProceso, completadas, canceladas] = await Promise.all([

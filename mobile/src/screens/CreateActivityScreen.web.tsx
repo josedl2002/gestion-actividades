@@ -30,7 +30,7 @@ export default function CreateActivityScreen({ onNavigate }: CreateActivityScree
     if (!titulo.trim()) errs.titulo = 'El título es requerido';
     if (!fechaInicio) errs.fechaInicio = 'La fecha de inicio es requerida';
     if (fechaFin && new Date(fechaFin) < new Date(fechaInicio)) {
-      errors.fechaFin = 'La fecha fin no puede ser anterior a la inicio';
+      errs.fechaFin = 'La fecha fin no puede ser anterior a la inicio';
     }
     return errs;
   }, [titulo, fechaInicio, fechaFin]);

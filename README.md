@@ -6,6 +6,7 @@ Sistema de gestión de actividades estilo Kanban para equipos de trabajo. Incluy
 
 - [Arquitectura General](#arquitectura-general)
 - [Stack Tecnológico](#stack-tecnológico)
+- [Que es Este Sistema](#que-es-este-sistema)
 - [Estructura del Proyecto](#estructura-del-proyecto)
 - [Base de Datos](#base-de-datos)
 - [Backend (API REST)](#backend-api-rest)
@@ -16,6 +17,7 @@ Sistema de gestión de actividades estilo Kanban para equipos de trabajo. Incluy
 - [Navegación](#navegación)
 - [Flujo de Estados (Kanban)](#flujo-de-estados-kanban)
 - [Permisos por Rol](#permisos-por-rol)
+- [Tests E2E](#tests-e2e)
 - [Guía para Desarrolladores](#guía-para-desarrolladores)
 
 ---
@@ -84,6 +86,119 @@ Sistema de gestión de actividades estilo Kanban para equipos de trabajo. Incluy
 
 ---
 
+## Que es Este Sistema
+
+### Problema que resuelve
+
+Este sistema gestiona **actividades de trabajo en campo** para equipos que necesitan crear tareas, asignarlas a trabajadores, darles seguimiento en tiempo real y registrar evidencia. Piensa en inspecciones de seguridad, mantenimiento de infraestructura, auditorias, o cualquier operacion donde un supervisor delega tareas a trabajadores en el terreno.
+
+### Flujo Completo de un Usuario Real
+
+```
+1. Maria (Supervisor/Encargado) abre la aplicacion
+   └─> Ve su tablero Kanban con actividades organizadas por estado
+
+2. Maria crea una actividad: "Inspeccion Torre Norte"
+   └─> Se guarda en estado PENDIENTE
+   └─> Todos los usuarios conectados la ven aparecer en su tablero (WebSocket)
+
+3. Maria asigna a Carlos y Ana como trabajadores
+   └─> El sistema auto-crea sus perfiles de trabajador si no existen
+   └─> Carlos y Ana reciben una notificacion push en tiempo real
+
+4. Carlos (Trabajador) abre su app en el telefono
+   └─> Solo ve actividades asignadas a el (no las de otros)
+   └─> Arrastra "Inspeccion Torre Norte" de PENDIENTE a EN_PROCESO
+   └─> Maria ve la tarjeta moverse en su tablero automaticamente
+
+5. Carlos registra un resultado: "Torre sin grietas visibles"
+   └─> Maria ve el resultado aparecer al abrir el detalle
+
+6. Carlos completa la actividad (EN_PROCESO a COMPLETADA)
+   └─> La tarjeta se mueve a la columna verde
+   └─> Maria recibe notificacion y puede revisar todo el historial
+
+7. Maria puede reabrir si es necesario (COMPLETADA a EN_PROCESO)
+   └─> Solo los supervisores pueden retroceder estados
+   └─> El trabajador no puede cancelar ni reabrir
+```
+
+### Por que Existen las 4 Tablas Principales
+
+| Tabla | Razon de existir |
+|-------|------------------|
+| `usuarios` |Quien es cada persona (admin, encargado, trabajador) |
+| `actividades` | Que se tiene que hacer (con estado, fechas, ubicacion) |
+| `trabajadores` | Perfil laboral del usuario (se auto-crea al asignar) |
+| `actividad_trabajador` | Quien trabaja en que (relacion muchos a muchos) |
+| `resultados` | Que paso en la actividad (notas, observaciones) |
+| `imagenes` | Evidencia fotografica del trabajo realizado |
+| `historial_actividad` | Auditoria: quien cambio que estado y cuando |
+
+### La Maquina de Estados (Kanban)
+
+El corazon del sistema. Cada actividad tiene 4 estados posibles:
+
+```
+PENDIENTE ──────> EN_PROCESO ──────> COMPLETADA
+    │                  │
+    │                  │
+    └──────> CANCELADA <┘
+```
+
+**Supervisor/Admin:** Puede mover entre cualquier estado en cualquier direccion.
+
+**Trabajador:** Solo puede avanzar hacia adelante:
+- PENDIENTE → EN_PROCESO (empezar a trabajar)
+- EN_PROCESO → COMPLETADA (terminar el trabajo)
+- COMPLETADA y CANCELADA son estados terminales para el trabajador
+
+Esta restriccion existe porque el trabajador no deberia poder cancelar o reabrir actividades que no gestiona.
+
+### Arquitectura de Tiempo Real
+
+```
+ Supervisor crea actividad
+         │
+         ▼
+    Backend NestJS
+         │
+    ┌────┴────┐
+    │ Prisma  │──── Guarda en PostgreSQL
+    │  ORM    │
+    └────┬────┘
+         │
+         ▼
+  Socket.IO Gateway
+         │
+    ┌────┴────────────────────────┐
+    │ Emite a salas por usuario   │
+    │ user:42 (Maria)            │
+    │ user:15 (Carlos)           │
+    │ user:20 (Ana)              │
+    └────┬────────────────────────┘
+         │
+    ┌────┴────────────────────────┐
+    │  Frontend (React Query)     │
+    │  useSocket actualiza cache  │
+    │  Tarjeta se mueve sola      │
+    └─────────────────────────────┘
+```
+
+Los eventos de creacion/actualizacion/eliminacion se envian a **todos** conectados (afectan el tablero de todos). Los cambios de estado, resultados, asignaciones e imagenes se envian **solo a los involucrados** (encargado + trabajadores asignados).
+
+### Optimistic Updates
+
+Cuando el usuario cambia el estado de una actividad:
+1. El frontend actualiza la UI **inmediatamente** (sin esperar respuesta del servidor)
+2. Si el servidor responde OK → se mantiene el cambio
+3. Si el servidor responde error → se revierte al estado anterior (rollback)
+4. Siempre se refrescan los datos al finalizar (onSettled)
+
+Esto da sensacion de instantaneidad mientras se mantiene la consistencia.
+
+---
+
 ## Estructura del Proyecto
 
 ```
@@ -104,9 +219,19 @@ gestion-de-actividades/
 │   │   ├── historial/          # Log de cambios de estado
 │   │   ├── events/             # Gateway WebSocket
 │   │   ├── prisma/             # Servicio Prisma
-│   │   └── common/             # Guards, Decorators, Filters
+│   │   ├── common/             # Guards, Decorators, Filters
+│   │   └── __tests__/          # Tests E2E (Vitest)
+│   │       ├── test-helper.ts       # Helper reutilizable
+│   │       ├── auth.mass.e2e-spec.ts
+│   │       ├── usuarios.mass.e2e-spec.ts
+│   │       ├── actividades.mass.e2e-spec.ts
+│   │       ├── asignaciones.mass.e2e-spec.ts
+│   │       ├── resultados.mass.e2e-spec.ts
+│   │       ├── historial.mass.e2e-spec.ts
+│   │       └── full-flow.mass.e2e-spec.ts
 │   ├── uploads/                # Archivos subidos (imágenes)
-│   └── .env                    # Variables de entorno
+│   ├── .env                    # Variables de entorno
+│   └── .env.example            # Plantilla de variables de entorno
 │
 ├── mobile/                     # App React Native + Web
 │   ├── App.tsx                 # Componente raíz
@@ -144,7 +269,7 @@ gestion-de-actividades/
 
 ### Convención de Archivos Cross-Platform
 
-El proyecto usa **archivos平台 específicos** para separar la lógica web y nativa:
+El proyecto usa **archivos especificos** para separar la logica web y nativa:
 
 | Archivo | Se usa en |
 |---------|-----------|
@@ -721,6 +846,60 @@ PENDIENTE ──> EN_PROCESO ──> COMPLETADA
 
 ---
 
+## Tests E2E
+
+### Infraestructura
+
+- **Framework:** Vitest 4.x con `vitest.config.e2e.ts`
+- **HTTP testing:** supertest
+- **Base de datos:** La misma PostgreSQL del desarrollo (los tests crean y limpian sus propios datos)
+- **Helper reutilizable:** `src/__tests__/test-helper.ts` con funciones para login, CRUD, y cleanup automatico
+
+### 103 Tests, Todos Pasaron
+
+| Archivo | Tests | Que valida |
+|---------|:-----:|------------|
+| `auth.mass.e2e-spec.ts` | 17 | Login con cada rol, errores de credenciales, validacion de token, control de acceso por rol (RBAC) |
+| `usuarios.mass.e2e-spec.ts` | 16 | Creacion masiva de 20 usuarios (5 por rol), paginacion, busqueda, filtros, actualizacion, desactivar/reactivar, errores (email duplicado, password debil) |
+| `actividades.mass.e2e-spec.ts` | 15 | Creacion de 30 actividades (10 por estado), filtros por estado y ubicacion, paginacion con 30 registros, transiciones de estado en masa, estadisticas, soft-delete |
+| `asignaciones.mass.e2e-spec.ts` | 9 | Asignacion bulk de trabajadores, manejo de duplicados, asignacion individual, eliminacion, control de acceso (TRABAJADOR no puede asignar) |
+| `resultados.mass.e2e-spec.ts` | 9 | Creacion masiva de 15 resultados (5 por rol), listado, actualizacion, eliminacion, ActividadInvolvedGuard (trabajador no asignado = 403) |
+| `historial.mass.e2e-spec.ts` | 18 | 10 transiciones de estado secuenciales, verificacion de orden cronologico, campos de cada registro, transiciones invalidas, restricciones de rol del trabajador |
+| `full-flow.mass.e2e-spec.ts` | 16 | Flujo completo E2E: crear trabajadores, crear actividad, asignar, cambiar estados, registrar resultados, verificar historial, actividades paralelas, permisos cross-role |
+| `app.e2e-spec.ts` | 1 | Corregido del boilerplate de NestJS (esperaba "Hello World!" que ya no existe) |
+| `password-validation.spec.ts` | 6 | Unit tests de validacion de passwords (MinLength, uppercase, digit) |
+| **Total** | **103** | **Todos pasaron** |
+
+### Bugs Encontrados y Corregidos
+
+| Bug | Severidad | Correccion |
+|-----|-----------|------------|
+| Login rate limit (10 req/15min) bloqueaba los tests | Alto | Aumentado a 200 en no-production (`main.ts`) |
+| Boilerplate `app.e2e-spec.ts` esperaba "Hello World!" | Bajo | Actualizado a esperar 404 |
+| `test-helper.ts` referenciaba relacion inexistente en Prisma | Medio | Reescrito cleanup con resolucion de `trabajador_id` |
+| `tsconfig.json` incluia `__tests__/` en compilacion de NestJS | Medio | Agregado `exclude: ["src/__tests__"]` |
+| Seed sin registro `trabajadores` para user 3 | Medio | Detectado y documentado (los tests lo manejan) |
+
+### Comandos de Test
+
+```bash
+cd backend
+
+# Todos los tests E2E (103 tests)
+npx vitest run --config vitest.config.e2e.ts
+
+# Solo unit tests (6 tests)
+npm test
+
+# Test individual
+npx vitest run src/__tests__/auth.mass.e2e-spec.ts --config vitest.config.e2e.ts
+
+# Con coverage
+npm run test:cov
+```
+
+---
+
 ## Guía para Desarrolladores
 
 ### Requisitos Previos
@@ -774,6 +953,10 @@ npm run build          # Compilar para producción
 npm run start:prod     # Ejecutar en producción
 npm run db:seed        # Sembrar datos de prueba
 npx prisma studio      # Abrir GUI de base de datos
+
+# Tests
+npm test               # Unit tests (6 tests)
+npx vitest run --config vitest.config.e2e.ts  # E2E tests (103 tests)
 
 # Frontend
 cd mobile

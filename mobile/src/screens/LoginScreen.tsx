@@ -148,13 +148,6 @@ export default function LoginScreen() {
               <Text style={styles.buttonText}>Iniciar Sesión</Text>
             )}
           </TouchableOpacity>
-
-          <View style={styles.hintBox}>
-            <Text style={styles.hintTitle}>Credenciales de prueba:</Text>
-            <Text style={styles.hintText}>Admin: admin@sistema.com / admin123</Text>
-            <Text style={styles.hintText}>Encargado: encargado@sistema.com / encargado123</Text>
-            <Text style={styles.hintText}>Trabajador: trabajador@sistema.com / trabajador123</Text>
-          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -209,12 +202,4 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { backgroundColor: COLORS.primaryLight, opacity: 0.8 },
   buttonText: { color: COLORS.surface, fontSize: 16, fontWeight: '600' },
-  hintBox: {
-    marginTop: 24,
-    padding: 12,
-    backgroundColor: COLORS.background,
-    borderRadius: 8,
-  },
-  hintTitle: { fontSize: 12, fontWeight: '600', color: COLORS.textSecondary, marginBottom: 4 },
-  hintText: { fontSize: 11, color: COLORS.textMuted, lineHeight: 18 },
 });

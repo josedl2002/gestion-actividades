@@ -216,10 +216,10 @@ export default function ActivityDetailScreen() {
           )}
         </View>
         {workers.map((t: any) => (
-          <View key={t.id} style={styles.workerRow}>
-            <View style={styles.workerAvatar}>
-              <Text style={styles.workerAvatarText}>{t.nombre[0]}{t.apellido[0]}</Text>
-            </View>
+           <View key={t.id} style={styles.workerRow}>
+             <View style={styles.workerAvatar}>
+               <Text style={styles.workerAvatarText}>{t.nombre?.[0] || '?'}{t.apellido?.[0] || '?'}</Text>
+             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.workerName}>{t.nombre} {t.apellido}</Text>
               <Text style={styles.workerEmail}>{t.email}</Text>
@@ -293,10 +293,10 @@ export default function ActivityDetailScreen() {
                               return next;
                             });
                           }}
-                        >
-                          <View style={[styles.workerAvatar, { width: 32, height: 32, borderRadius: 16 }, isSelected && { backgroundColor: COLORS.primary }]}>
-                            <Text style={[styles.workerAvatarText, { fontSize: 11 }]}>{item.nombre[0]}{item.apellido[0]}</Text>
-                          </View>
+                         >
+                           <View style={[styles.workerAvatar, { width: 32, height: 32, borderRadius: 16 }, isSelected && { backgroundColor: COLORS.primary }]}>
+                             <Text style={[styles.workerAvatarText, { fontSize: 11 }]}>{item.nombre?.[0] || '?'}{item.apellido?.[0] || '?'}</Text>
+                           </View>
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.workerName, { fontSize: 14 }]}>{item.nombre} {item.apellido}</Text>
                             <Text style={[styles.workerEmail, { fontSize: 11 }]}>{item.email}</Text>

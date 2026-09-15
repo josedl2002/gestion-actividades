@@ -89,7 +89,7 @@ export class UsuariosService {
       throw new ConflictException(`El email ${dto.email} ya está registrado`);
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const passwordHash = await bcrypt.hash(dto.password, 12);
     const user = await this.prisma.usuarios.create({
       data: {
         nombre: dto.nombre,
@@ -129,7 +129,7 @@ export class UsuariosService {
 
     const data: any = { ...dto };
     if (dto.password) {
-      data.password_hash = await bcrypt.hash(dto.password, 10);
+      data.password_hash = await bcrypt.hash(dto.password, 12);
     }
     delete data.password;
 
@@ -142,36 +142,47 @@ export class UsuariosService {
       }
     }
 
-    const user = await this.prisma.usuarios.update({
-      where: { id: BigInt(id) },
-      data,
-      select: {
-        id: true,
-        nombre: true,
-        apellido: true,
-        email: true,
-        rol: true,
-        activo: true,
-        created_at: true,
-        updated_at: true,
-      },
-    });
-
-    if (user.rol === 'TRABAJADOR') {
-      const trabajador = await this.prisma.trabajadores.findFirst({
-        where: { usuario_id: BigInt(id) },
+    const user = await this.prisma.$transaction(async (tx) => {
+      const updatedUser = await tx.usuarios.update({
+        where: { id: BigInt(id) },
+        data,
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          email: true,
+          rol: true,
+          activo: true,
+          created_at: true,
+          updated_at: true,
+        },
       });
-      if (trabajador) {
-        await this.prisma.trabajadores.update({
-          where: { id: trabajador.id },
-          data: {
-            ...(dto.nombre !== undefined && { nombre: dto.nombre }),
-            ...(dto.apellido !== undefined && { apellido: dto.apellido }),
-            ...(dto.email !== undefined && { email: dto.email }),
+
+      if (updatedUser.rol === 'TRABAJADOR') {
+        await tx.trabajadores.upsert({
+          where: { usuario_id: updatedUser.id },
+          update: {
+            nombre: updatedUser.nombre,
+            apellido: updatedUser.apellido,
+            email: updatedUser.email,
+            activo: true,
+          },
+          create: {
+            usuario_id: updatedUser.id,
+            nombre: updatedUser.nombre,
+            apellido: updatedUser.apellido,
+            email: updatedUser.email,
           },
         });
+      } else {
+        await tx.trabajadores.updateMany({
+          where: { usuario_id: updatedUser.id },
+          data: { activo: false },
+        });
       }
-    }
+
+      return updatedUser;
+    });
 
     return { ...user, id: Number(user.id) };
   }

@@ -1,4 +1,4 @@
-import { IsString, IsEmail, IsOptional, IsBoolean, MinLength, IsIn, MaxLength } from 'class-validator';
+import { IsString, IsEmail, IsOptional, IsBoolean, MinLength, IsIn, MaxLength, Matches } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateUsuarioDto {
@@ -16,10 +16,12 @@ export class CreateUsuarioDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: 'password123' })
+  @ApiProperty({ example: 'MyP@ssw0rd' })
   @IsString()
-  @MinLength(6)
+  @MinLength(10, { message: 'La contraseña debe tener al menos 10 caracteres' })
   @MaxLength(128)
+  @Matches(/^(?=.*[A-Z]).*$/, { message: 'La contraseña debe contener al menos una mayúscula' })
+  @Matches(/^(?=.*\d).*$/, { message: 'La contraseña debe contener al menos un número' })
   password: string;
 
   @ApiProperty({ enum: ['ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR'] })
@@ -45,11 +47,13 @@ export class UpdateUsuarioDto {
   @IsEmail()
   email?: string;
 
-  @ApiPropertyOptional({ example: 'newpassword123' })
+  @ApiPropertyOptional({ example: 'NewP@ssw0rd' })
   @IsOptional()
   @IsString()
-  @MinLength(6)
+  @MinLength(10, { message: 'La contraseña debe tener al menos 10 caracteres' })
   @MaxLength(128)
+  @Matches(/^(?=.*[A-Z]).*$/, { message: 'La contraseña debe contener al menos una mayúscula' })
+  @Matches(/^(?=.*\d).*$/, { message: 'La contraseña debe contener al menos un número' })
   password?: string;
 
   @ApiPropertyOptional({ enum: ['ADMINISTRADOR', 'ENCARGADO', 'TRABAJADOR'] })
