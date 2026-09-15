@@ -215,7 +215,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
   };
 
   const getAvailableStates = (): EstadoActividad[] => {
-    if (actividad.estado === 'COMPLETADA') return [];
+    if (['COMPLETADA', 'CANCELADA'].includes(actividad.estado)) return [];
     if (user?.rol === 'TRABAJADOR') {
       const flow: Record<string, EstadoActividad[]> = {
         PENDIENTE: ['EN_PROCESO'],
@@ -254,7 +254,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
             </p>
           )}
         </div>
-        {isEncargado && (
+        {isEncargado && !['COMPLETADA', 'CANCELADA'].includes(actividad.estado) && (
           <div style={{ display: 'flex', gap: SPACE[2], alignItems: 'center' }}>
             <button
               onClick={() => onNavigate?.('EditActivity', { id: activityId })}

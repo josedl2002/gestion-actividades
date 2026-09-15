@@ -30,8 +30,8 @@ export function useActividades(filters?: ActividadesFilters) {
       actividadesApi.updateEstado(id, estado, motivo),
     onMutate: async ({ id, estado }) => {
       await queryClient.cancelQueries({ queryKey: ['actividades'] });
-      const previous = queryClient.getQueryData(['actividades']);
-      queryClient.setQueryData(['actividades'], (old: any) => {
+      const previous = queryClient.getQueryData(['actividades', filters]);
+      queryClient.setQueryData(['actividades', filters], (old: any) => {
         if (!old) return old;
         return {
           ...old,
@@ -44,11 +44,12 @@ export function useActividades(filters?: ActividadesFilters) {
     },
     onError: (_err, _vars, context) => {
       if (context?.previous) {
-        queryClient.setQueryData(['actividades'], context.previous);
+        queryClient.setQueryData(['actividades', filters], context.previous);
       }
     },
-    onSettled: () => {
+    onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: ['actividades'] });
+      queryClient.invalidateQueries({ queryKey: ['actividad', variables.id] });
     },
   });
 
@@ -74,6 +75,8 @@ export function useActividadDetail(id: number) {
   const { data: actividad, isLoading, refetch } = useQuery({
     queryKey: ['actividad', id],
     queryFn: () => actividadesApi.getOne(id).then((r) => r.data),
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
   const resultMutation = useMutation({

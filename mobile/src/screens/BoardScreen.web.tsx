@@ -70,7 +70,7 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
   );
 
   const getAvailableStates = (actividad: Actividad): EstadoActividad[] => {
-    if (actividad.estado === 'COMPLETADA') return [];
+    if (['COMPLETADA', 'CANCELADA'].includes(actividad.estado)) return [];
     if (user?.rol === 'TRABAJADOR') {
       return [...WORKER_FLOW[actividad.estado]] as EstadoActividad[];
     }

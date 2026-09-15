@@ -62,8 +62,9 @@ export default function BoardScreen() {
   const estadoMutation = useMutation({
     mutationFn: ({ id, estado }: { id: number; estado: string }) =>
       actividadesApi.updateEstado(id, estado),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['actividades'] });
+      queryClient.invalidateQueries({ queryKey: ['actividad', variables.id] });
       setShowEstadoModal(false);
       setSelectedActividad(null);
       setEstadoError(null);
@@ -79,7 +80,7 @@ export default function BoardScreen() {
     : actividades;
 
   const getAvailableStates = (actividad: Actividad): EstadoActividad[] => {
-    if (actividad.estado === 'COMPLETADA') return [];
+    if (['COMPLETADA', 'CANCELADA'].includes(actividad.estado)) return [];
     if (user?.rol === 'TRABAJADOR') {
       return WORKER_FLOW[actividad.estado];
     }

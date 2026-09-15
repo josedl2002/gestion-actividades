@@ -244,6 +244,10 @@ export class ActividadesService {
       throw new ForbiddenException('No tienes permiso para editar esta actividad');
     }
 
+    if (existing.estado === 'COMPLETADA' || existing.estado === 'CANCELADA') {
+      throw new ForbiddenException('No se puede editar una actividad en estado terminal. Reabre el estado primero.');
+    }
+
     const data: any = {};
     if (dto.titulo !== undefined) data.titulo = dto.titulo;
     if (dto.descripcion !== undefined) data.descripcion = dto.descripcion;
