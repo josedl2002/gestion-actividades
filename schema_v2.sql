@@ -43,6 +43,7 @@ CREATE TABLE actividades (
     fecha_fin DATE,
     estado VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE',
     encargado_id BIGINT NOT NULL,
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -83,6 +84,19 @@ CREATE TABLE imagenes (
     ruta VARCHAR(500) NOT NULL,
     descripcion TEXT,
     subido_por BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ---------------------------------------------------------
+-- TABLA: historial_actividad
+-- ---------------------------------------------------------
+CREATE TABLE historial_actividad (
+    id BIGSERIAL PRIMARY KEY,
+    actividad_id BIGINT NOT NULL,
+    usuario_id BIGINT NOT NULL,
+    estado_anterior VARCHAR(20) NOT NULL,
+    estado_nuevo VARCHAR(20) NOT NULL,
+    motivo TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -179,6 +193,18 @@ ALTER TABLE imagenes
     REFERENCES usuarios(id)
     ON DELETE RESTRICT;
 
+ALTER TABLE historial_actividad
+    ADD CONSTRAINT fk_historial_actividad
+    FOREIGN KEY (actividad_id)
+    REFERENCES actividades(id)
+    ON DELETE CASCADE;
+
+ALTER TABLE historial_actividad
+    ADD CONSTRAINT fk_historial_usuario
+    FOREIGN KEY (usuario_id)
+    REFERENCES usuarios(id)
+    ON DELETE RESTRICT;
+
 
 -- =========================================================
 -- PASO 5: ÍNDICES
@@ -207,3 +233,6 @@ CREATE INDEX idx_actividades_estado
 
 CREATE INDEX idx_actividades_fecha_inicio
     ON actividades(fecha_inicio);
+
+CREATE INDEX idx_historial_actividad
+    ON historial_actividad(actividad_id);

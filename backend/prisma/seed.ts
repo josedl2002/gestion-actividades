@@ -1,23 +1,13 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import * as crypto from 'crypto';
 
 const prisma = new PrismaClient();
 
-function generatePassword(): string {
-  const length = 16;
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
-  let password = '';
-  const randomBytes = crypto.randomBytes(length);
-  for (let i = 0; i < length; i++) {
-    password += chars[randomBytes[i] % chars.length];
-  }
-  // Ensure at least one uppercase, one lowercase, one digit
-  if (!/[A-Z]/.test(password)) password = 'A' + password.slice(1);
-  if (!/[a-z]/.test(password)) password = password.slice(0, 1) + 'a' + password.slice(2);
-  if (!/\d/.test(password)) password = password.slice(0, 2) + '3' + password.slice(3);
-  return password;
-}
+const FIXED_PASSWORDS = {
+  admin: 'Admin@12345',
+  encargado: 'Encargado@12',
+  trabajador: 'Trabajador@1',
+};
 
 async function main() {
   const adminEmail = 'admin@sistema.com';
@@ -27,7 +17,7 @@ async function main() {
     return;
   }
 
-  const adminPassword = generatePassword();
+  const adminPassword = FIXED_PASSWORDS.admin;
   const passwordHash = await bcrypt.hash(adminPassword, 12);
   const admin = await prisma.usuarios.create({
     data: {
@@ -41,7 +31,7 @@ async function main() {
   console.log(`✅ Usuario admin creado: ${adminEmail} / ${adminPassword} (ID: ${admin.id})`);
 
   const encargadoEmail = 'encargado@sistema.com';
-  const encargadoPassword = generatePassword();
+  const encargadoPassword = FIXED_PASSWORDS.encargado;
   const encargadoHash = await bcrypt.hash(encargadoPassword, 12);
   const encargado = await prisma.usuarios.create({
     data: {
@@ -55,7 +45,7 @@ async function main() {
   console.log(`✅ Usuario encargado creado: ${encargadoEmail} / ${encargadoPassword} (ID: ${encargado.id})`);
 
   const trabajadorEmail = 'trabajador@sistema.com';
-  const trabajadorPassword = generatePassword();
+  const trabajadorPassword = FIXED_PASSWORDS.trabajador;
   const trabajadorHash = await bcrypt.hash(trabajadorPassword, 12);
   const trabajadorUser = await prisma.usuarios.create({
     data: {

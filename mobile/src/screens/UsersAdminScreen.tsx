@@ -12,6 +12,7 @@ import {
 import { usuariosApi } from '../api/usuarios';
 import { COLORS } from '../lib/constants';
 import { alert, confirm } from '../components/SweetAlertNative';
+import { validatePassword } from '../lib/passwordValidation';
 import type { User } from '../types';
 
 const PAGE_SIZE = 10;
@@ -76,9 +77,12 @@ export default function UsersAdminScreen() {
       alert({ type: 'warning', title: 'Nombre, apellido y email son requeridos' });
       return;
     }
-    if (!editingUser && !password) {
-      alert({ type: 'warning', title: 'La contraseña es requerida' });
-      return;
+    if (!editingUser) {
+      const pErr = validatePassword(password);
+      if (pErr) { alert({ type: 'warning', title: pErr }); return; }
+    } else if (password) {
+      const pErr = validatePassword(password, false);
+      if (pErr) { alert({ type: 'warning', title: pErr }); return; }
     }
     try {
       if (editingUser) {

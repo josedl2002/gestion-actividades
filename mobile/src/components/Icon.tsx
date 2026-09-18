@@ -21,6 +21,7 @@ export type IconName =
   | 'trash-outline'
   | 'create-outline'
   | 'eye-outline'
+  | 'eye-off-outline'
   | 'arrow-back'
   | 'refresh'
   | 'menu'
@@ -61,6 +62,7 @@ const LUCIDE_MAP: Record<IconName, string> = {
   'trash-outline': 'Trash2',
   'create-outline': 'Pencil',
   'eye-outline': 'Eye',
+  'eye-off-outline': 'EyeOff',
   'arrow-back': 'ArrowLeft',
   'refresh': 'RefreshCw',
   'menu': 'Menu',

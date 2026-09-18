@@ -6,6 +6,7 @@ import Skeleton from '../components/Skeleton';
 import { COLORS, ROL_CONFIG, TYPOGRAPHY, SPACE, RADIUS, TRANSITION } from '../lib/constants';
 import { webForm, webButton, webTable } from '../lib/webStyles';
 import { extractError } from '../lib/errorHandler';
+import { validatePassword } from '../lib/passwordValidation';
 import { useToast } from '../components/web/Toast';
 import { useDebounce } from '../hooks/useDebounce';
 import { useResponsive } from '../hooks/useResponsive';
@@ -87,7 +88,7 @@ export default function UsersAdminScreen() {
     if (!email.trim()) errs.email = 'El email es requerido';
     else if (!EMAIL_REGEX.test(email)) errs.email = 'Formato de email inválido';
     if (!editingUser && !password) errs.password = 'La contraseña es requerida';
-    else if (password && password.length < 6) errs.password = 'Mínimo 6 caracteres';
+    else if (password) errs.password = validatePassword(password, !editingUser) || '';
     return errs;
   }, [nombre, apellido, email, password, editingUser]);
 
@@ -486,7 +487,7 @@ export default function UsersAdminScreen() {
               onBlur={handleBlur('password')}
               style={getInputStyle('password')}
               autoComplete={editingUser ? 'new-password' : 'new-password'}
-              minLength={6}
+              minLength={10}
             />
             {touched.password && errors.password && <div style={webForm.errorText}>{errors.password}</div>}
           </div>

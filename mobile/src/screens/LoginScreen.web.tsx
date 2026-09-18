@@ -22,12 +22,12 @@ export default function LoginScreen() {
         display: 'flex', flexDirection: 'column', justifyContent: 'center',
         padding: SPACE[6], fontFamily: '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif',
       }}>
-        <div style={{ textAlign: 'center', marginBottom: SPACE[8] }}>
-          <Logo size={56} />
-          <h1 style={{ fontSize: TYPOGRAPHY['2xl'], fontWeight: 600, color: COLORS.text, marginTop: SPACE[3], marginBottom: SPACE[1] }}>
+        <div style={{ textAlign: 'center', marginBottom: 0 }}>
+          <Logo size={80} />
+          <h1 style={{ fontSize: TYPOGRAPHY['2xl'], fontWeight: 600, color: COLORS.text, margin: 0, marginBottom: 2 }}>
             Gestión de Actividades
           </h1>
-          <p style={{ fontSize: TYPOGRAPHY.base, color: COLORS.textSecondary }}>Inicia sesión para continuar</p>
+          <p style={{ fontSize: TYPOGRAPHY.base, color: COLORS.textSecondary, margin: 0 }}>Inicia sesión para continuar</p>
         </div>
         <LoginForm />
       </div>
@@ -45,13 +45,13 @@ export default function LoginScreen() {
         padding: SPACE[7], color: COLORS.background,
       }}>
         <div style={{ maxWidth: 400, textAlign: 'center' }}>
-          <div style={{ marginBottom: SPACE[6] }}>
-            <Logo size={72} style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.3))' }} />
+          <div style={{ marginBottom: 0 }}>
+            <Logo size={120} style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.3))' }} />
           </div>
-          <h1 style={{ fontSize: 32, fontWeight: 600, marginBottom: SPACE[3], lineHeight: 1.2 }}>
+          <h1 style={{ fontSize: 32, fontWeight: 600, margin: 0, marginBottom: 2, lineHeight: 1.2 }}>
             Gestión de Actividades
           </h1>
-          <p style={{ fontSize: 15, opacity: 0.7, lineHeight: 1.5, marginBottom: SPACE[6] }}>
+          <p style={{ fontSize: 15, opacity: 0.7, lineHeight: 1.5, margin: 0, marginBottom: SPACE[6] }}>
             Sistema de gestión de actividades para tu equipo de trabajo.
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[3] + 2, textAlign: 'left' }}>

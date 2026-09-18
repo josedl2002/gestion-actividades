@@ -413,9 +413,11 @@ Log de auditoría de cambios de estado.
 
 | Email | Contraseña | Rol |
 |-------|-----------|-----|
-| `admin@sistema.com` | `admin123` | ADMINISTRADOR |
-| `encargado@sistema.com` | `encargado123` | ENCARGADO |
-| `trabajador@sistema.com` | `trabajador123` | TRABAJADOR |
+| `admin@sistema.com` | `Admin@12345` | ADMINISTRADOR |
+| `encargado@sistema.com` | `Encargado@12` | ENCARGADO |
+| `trabajador@sistema.com` | `Trabajador@1` | TRABAJADOR |
+
+> Las contraseñas deben tener mínimo 10 caracteres, al menos 1 mayúscula, 1 minúscula y 1 carácter especial.
 
 ---
 
