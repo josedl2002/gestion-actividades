@@ -11,6 +11,7 @@ import { useResponsive } from '../hooks/useResponsive';
 import { useDebounce } from '../hooks/useDebounce';
 import { extractError } from '../lib/errorHandler';
 import { useToast } from '../components/web/Toast';
+import ConfirmModal from '../components/web/ConfirmModal';
 import Icon from '../components/Icon';
 import type { Actividad, EstadoActividad } from '../types';
 
@@ -58,6 +59,8 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
   const [selectedActividad, setSelectedActividad] = useState<Actividad | null>(null);
   const [showEstadoModal, setShowEstadoModal] = useState(false);
   const [changingEstado, setChangingEstado] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [pendingEstado, setPendingEstado] = useState<EstadoActividad | null>(null);
   const [activeTab, setActiveTab] = useState<EstadoActividad>('PENDIENTE');
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [dragConfirmActividad, setDragConfirmActividad] = useState<Actividad | null>(null);
@@ -95,14 +98,21 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
     }
   };
 
-  const handleConfirmEstado = async (newEstado: EstadoActividad) => {
-    if (!selectedActividad) return;
+  const handleConfirmEstado = (newEstado: EstadoActividad) => {
+    setPendingEstado(newEstado);
+    setShowConfirmModal(true);
+  };
+
+  const executeEstadoChange = async () => {
+    if (!selectedActividad || !pendingEstado) return;
     setChangingEstado(true);
     try {
-      await updateEstado(selectedActividad.id, newEstado);
-      toast.success(`Estado cambiado a ${ESTADO_CONFIG[newEstado]?.label}`);
+      await updateEstado(selectedActividad.id, pendingEstado);
+      toast.success(`Estado cambiado a ${ESTADO_CONFIG[pendingEstado]?.label}`);
       setShowEstadoModal(false);
+      setShowConfirmModal(false);
       setSelectedActividad(null);
+      setPendingEstado(null);
     } catch (err: any) {
       toast.error(extractError(err).message);
     } finally {
@@ -549,6 +559,17 @@ export default function BoardScreen({ onNavigate }: BoardScreenProps) {
           </div>
         )}
       </WebModal>
+
+      <ConfirmModal
+        visible={showConfirmModal}
+        title="Cambiar Estado"
+        message={`¿Cambiar "${selectedActividad?.titulo}" de ${ESTADO_CONFIG[selectedActividad?.estado as EstadoActividad]?.label} a ${ESTADO_CONFIG[pendingEstado!]?.label}?`}
+        confirmText="Cambiar"
+        variant="info"
+        loading={changingEstado}
+        onConfirm={executeEstadoChange}
+        onCancel={() => { setShowConfirmModal(false); setPendingEstado(null); }}
+      />
     </div>
   );
 }

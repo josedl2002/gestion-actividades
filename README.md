@@ -922,7 +922,15 @@ cd gestion-de-actividades
 # 2. Configurar Backend
 cd backend
 npm install
-# Editar .env con tu DATABASE_URL
+# Generar .env con JWT_SECRET automático
+JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(64).toString('hex'))")
+cat > .env << EOF
+DATABASE_URL="postgresql://USUARIO:CONTRASENA@localhost:5432/gestion_actividades"
+JWT_SECRET="${JWT_SECRET}"
+JWT_EXPIRATION="24h"
+PORT=3000
+CORS_ORIGINS="http://localhost:3000,http://localhost:5173,http://localhost:8081"
+EOF
 npx prisma migrate dev
 npx prisma db seed    # Crea los 3 usuarios de prueba
 npm run start:dev     # Backend en http://localhost:3000
@@ -944,6 +952,14 @@ JWT_EXPIRATION=24h
 PORT=3000
 CORS_ORIGINS=http://localhost:8081,http://localhost:19006
 ```
+
+**Generar JWT_SECRET automáticamente:**
+
+```bash
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+```
+
+Esto genera una cadena de 128 caracteres hexadecimales (64 bytes de entropía).
 
 ### Comandos Útiles
 
