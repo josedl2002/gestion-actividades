@@ -12,21 +12,21 @@ import {
   RefreshControl,
   Modal,
 } from 'react-native';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { actividadesApi } from '../api/actividades';
-import { resultadosApi } from '../api/resultados';
 import { imagenesApi } from '../api/imagenes';
 import { usuariosApi } from '../api/usuarios';
-import { historialApi } from '../api/historial';
+import { useActividadDetail, useHistorial } from '../hooks/useActividades';
+import { useImageUpload } from '../hooks/useImageUpload';
 import type { HistorialEntry } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { confirm, alert } from '../components/SweetAlertNative';
 import { getBaseUrl } from '../api/client';
 import { ESTADO_CONFIG, COLORS } from '../lib/constants';
 import Icon from '../components/Icon';
-import type { ActividadDetail, Resultado, EstadoActividad } from '../types';
+import type { Resultado } from '../types';
 
 const TABS = ['Resumen', 'Personas', 'Resultados', 'Evidencia', 'Historial'] as const;
 
@@ -34,8 +34,29 @@ export default function ActivityDetailScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation();
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const activityId = route.params.id;
+
+  const {
+    actividad,
+    isLoading,
+    refetch,
+    addResult,
+    isAddingResult,
+    updateResult,
+    deleteResult,
+    assignWorker,
+    isAssigningWorker,
+    assignWorkerError,
+    removeWorker,
+    isRemovingWorker,
+    deleteActividad,
+    isDeletingActividad,
+  } = useActividadDetail(activityId);
+
+  const { historial, isLoading: loadingHistorial } = useHistorial(activityId);
+
+  const { upload, remove, isUploading } = useImageUpload(activityId);
+
   const [activeTab, setActiveTab] = useState<typeof TABS[number]>('Resumen');
   const [newResult, setNewResult] = useState('');
   const [newObservacion, setNewObservacion] = useState('');
@@ -46,22 +67,10 @@ export default function ActivityDetailScreen() {
   const [editingImgId, setEditingImgId] = useState<number | null>(null);
   const [editingImgDesc, setEditingImgDesc] = useState('');
   const [showWorkerModal, setShowWorkerModal] = useState(false);
-  const [assignError, setAssignError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [selectedWorkers, setSelectedWorkers] = useState<Set<number>>(new Set());
   const [workerSearch, setWorkerSearch] = useState('');
-
-  const { data: actividad, isLoading, refetch } = useQuery({
-    queryKey: ['actividad', activityId],
-    queryFn: () => actividadesApi.getOne(activityId).then((r) => r.data),
-  });
-
-  const { data: historial = [], isLoading: loadingHistorial } = useQuery({
-    queryKey: ['historial', activityId],
-    queryFn: () => historialApi.list(activityId).then((r) => r.data),
-    enabled: activeTab === 'Historial',
-  });
 
   const { data: allTrabajadores = [] } = useQuery({
     queryKey: ['trabajadores'],
@@ -69,95 +78,15 @@ export default function ActivityDetailScreen() {
     enabled: showWorkerModal,
   });
 
-  const resultMutation = useMutation({
-    mutationFn: (data: { resultado: string; observacion?: string }) =>
-      resultadosApi.create(activityId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
-      setNewResult('');
-      setNewObservacion('');
-    },
-  });
-
-  const updateResultMutation = useMutation({
-    mutationFn: ({ resultadoId, data }: { resultadoId: number; data: Partial<{ resultado: string; observacion: string }> }) =>
-      resultadosApi.update(activityId, resultadoId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
-      setEditingResult(null);
-    },
-  });
-
-  const deleteResultMutation = useMutation({
-    mutationFn: (resultadoId: number) => resultadosApi.delete(activityId, resultadoId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
-    },
-  });
-
-  const addWorkerMutation = useMutation({
-    mutationFn: (trabajadorId: number) =>
-      usuariosApi.trabajadores.assign(activityId, trabajadorId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
-      setAssignError(null);
-      setShowWorkerModal(false);
-    },
-    onError: (error: any) => {
-      const msg = error?.response?.data?.message || 'Error al asignar trabajador';
-      setAssignError(Array.isArray(msg) ? msg[0] : msg);
-    },
-  });
-
-  const removeWorkerMutation = useMutation({
-    mutationFn: (trabajadorId: number) => usuariosApi.trabajadores.remove(activityId, trabajadorId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
-      setAssignError(null);
-    },
-  });
-
-  const deleteActividadMutation = useMutation({
-    mutationFn: () => actividadesApi.delete(activityId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['actividades'] });
-      queryClient.invalidateQueries({ queryKey: ['estadisticas'] });
-      navigation.goBack();
-    },
-  });
-
   const assignBulkMutation = useMutation({
     mutationFn: (trabajadorIds: number[]) =>
       usuariosApi.trabajadores.assignBulk(activityId, trabajadorIds),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
-      setAssignError(null);
+      refetch();
       setSelectedWorkers(new Set());
       setShowWorkerModal(false);
     },
-    onError: (error: any) => {
-      const msg = error?.response?.data?.message || 'Error al asignar trabajadores';
-      setAssignError(Array.isArray(msg) ? msg[0] : msg);
-    },
-  });
-
-  const uploadMutation = useMutation({
-    mutationFn: ({ uri, descripcion }: { uri: string; descripcion?: string }) =>
-      imagenesApi.uploadWithFormData(activityId, uri, descripcion),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
-      setImgDesc('');
-      setUploadError(null);
-    },
-    onError: (error: any) => {
-      const msg = error?.response?.data?.message || error?.message || 'Error al subir imagen';
-      setUploadError(Array.isArray(msg) ? msg[0] : msg);
-    },
-  });
-
-  const removeImgMutation = useMutation({
-    mutationFn: (id: number) => imagenesApi.remove(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['actividad', activityId] }),
+    onError: () => {},
   });
 
   const handlePickImage = async () => {
@@ -169,7 +98,8 @@ export default function ActivityDetailScreen() {
       });
       if (result.canceled) return;
       const asset = result.assets[0];
-      uploadMutation.mutate({ uri: asset.uri, descripcion: imgDesc || undefined });
+      upload(asset.uri, imgDesc || undefined);
+      setImgDesc('');
     } catch (e: any) {
       setUploadError(e?.message || 'Error al abrir selector de imágenes');
     }
@@ -210,7 +140,7 @@ export default function ActivityDetailScreen() {
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Asignados ({workers.length})</Text>
           {isEncargado && (
-            <TouchableOpacity style={styles.addBtn} onPress={() => { setAssignError(null); setShowWorkerModal(true); }}>
+            <TouchableOpacity style={styles.addBtn} onPress={() => { setShowWorkerModal(true); }}>
               <Text style={styles.addBtnText}>+ Agregar</Text>
             </TouchableOpacity>
           )}
@@ -230,7 +160,7 @@ export default function ActivityDetailScreen() {
                 style={styles.removeBtnWrap}
                 onPress={async () => {
                   const ok = await confirm({ type: 'danger', title: 'Quitar Trabajador', message: `¿Quitar a ${t.nombre} ${t.apellido}?`, confirmText: 'Quitar' });
-                  if (ok) removeWorkerMutation.mutate(t.id);
+                  if (ok) removeWorker(t.id);
                 }}
               >
                 <Text style={styles.removeBtn}>✕</Text>
@@ -311,9 +241,9 @@ export default function ActivityDetailScreen() {
                 );
               })()}
 
-              {assignError && (
+              {assignWorkerError && (
                 <View style={{ backgroundColor: COLORS.errorLight, borderRadius: 8, padding: 12, marginTop: 8 }}>
-                  <Text style={{ color: COLORS.error, fontSize: 13 }}>{assignError}</Text>
+                  <Text style={{ color: COLORS.error, fontSize: 13 }}>{assignWorkerError.message || 'Error al asignar trabajador'}</Text>
                 </View>
               )}
               {selectedWorkers.size > 0 && (
@@ -359,14 +289,16 @@ export default function ActivityDetailScreen() {
           multiline
         />
         <TouchableOpacity
-          style={[styles.submitBtn, (!newResult.trim() || resultMutation.isPending) && styles.submitBtnDisabled]}
+          style={[styles.submitBtn, (!newResult.trim() || isAddingResult) && styles.submitBtnDisabled]}
           onPress={() => {
             if (!newResult.trim()) return;
-            resultMutation.mutate({ resultado: newResult, observacion: newObservacion || undefined });
+            addResult(newResult, newObservacion || undefined);
+            setNewResult('');
+            setNewObservacion('');
           }}
-          disabled={!newResult.trim() || resultMutation.isPending}
+          disabled={!newResult.trim() || isAddingResult}
         >
-          {resultMutation.isPending ? (
+          {isAddingResult ? (
             <ActivityIndicator color={COLORS.surface} />
           ) : (
             <Text style={styles.submitBtnText}>Agregar Resultado</Text>
@@ -395,10 +327,8 @@ export default function ActivityDetailScreen() {
               style={[styles.submitBtn, { flex: 1 }]}
               onPress={() => {
                 if (!editResultText.trim()) return;
-                updateResultMutation.mutate({
-                  resultadoId: editingResult.id,
-                  data: { resultado: editResultText, observacion: editResultObs || undefined },
-                });
+                updateResult(editingResult.id, { resultado: editResultText, observacion: editResultObs || undefined });
+                setEditingResult(null);
               }}
             >
               <Text style={styles.submitBtnText}>Guardar</Text>
@@ -430,7 +360,7 @@ export default function ActivityDetailScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity onPress={async () => {
                   const ok = await confirm({ type: 'danger', title: 'Eliminar Resultado', message: '¿Eliminar resultado?', confirmText: 'Eliminar' });
-                  if (ok) deleteResultMutation.mutate(r.id);
+                  if (ok) deleteResult(r.id);
                 }}>
                   <Text style={{ color: COLORS.error, fontSize: 12, fontWeight: '600' }}>Eliminar</Text>
                 </TouchableOpacity>
@@ -448,11 +378,11 @@ export default function ActivityDetailScreen() {
   const renderEvidencia = () => (
     <View style={styles.tabContent}>
       <TouchableOpacity
-        style={[styles.uploadBtn, uploadMutation.isPending && styles.uploadBtnDisabled]}
+        style={[styles.uploadBtn, isUploading && styles.uploadBtnDisabled]}
         onPress={handlePickImage}
-        disabled={uploadMutation.isPending}
+        disabled={isUploading}
       >
-        {uploadMutation.isPending ? (
+        {isUploading ? (
           <ActivityIndicator color={COLORS.primary} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -493,7 +423,7 @@ export default function ActivityDetailScreen() {
                     onPress={async () => {
                       try {
                         await imagenesApi.update(item.id, editingImgDesc);
-                        queryClient.invalidateQueries({ queryKey: ['actividad', activityId] });
+                        refetch();
                         alert({ type: 'success', title: 'Descripción actualizada' });
                         setEditingImgId(null);
                       } catch (err: any) {
@@ -527,7 +457,7 @@ export default function ActivityDetailScreen() {
                 )}
                 <TouchableOpacity onPress={async () => {
                   const ok = await confirm({ type: 'danger', title: 'Eliminar Evidencia', message: '¿Eliminar imagen?', confirmText: 'Eliminar' });
-                  if (ok) removeImgMutation.mutate(item.id);
+                  if (ok) remove(item.id);
                 }}>
                   <Text style={styles.removeBtn}>Eliminar</Text>
                 </TouchableOpacity>
@@ -626,12 +556,13 @@ export default function ActivityDetailScreen() {
               <TouchableOpacity
                 style={[styles.submitBtn, { flex: 1, backgroundColor: COLORS.error }]}
                 onPress={() => {
-                  deleteActividadMutation.mutate();
+                  deleteActividad();
                   setShowDeleteConfirm(false);
+                  navigation.goBack();
                 }}
-                disabled={deleteActividadMutation.isPending}
+                disabled={isDeletingActividad}
               >
-                {deleteActividadMutation.isPending ? (
+                {isDeletingActividad ? (
                   <ActivityIndicator color={COLORS.surface} />
                 ) : (
                   <Text style={styles.submitBtnText}>Eliminar</Text>

@@ -27,6 +27,10 @@ export function extractError(err: any): ParsedError {
   const data = err.response?.data;
 
   if (status === 401) {
+    if (data?.message) {
+      const msg = Array.isArray(data.message) ? data.message[0] : data.message;
+      return { message: msg, severity: 'warning', statusCode: 401 };
+    }
     return { ...HTTP_MESSAGES[401], statusCode: 401 };
   }
 

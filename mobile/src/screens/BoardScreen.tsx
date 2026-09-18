@@ -15,7 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import { actividadesApi } from '../api/actividades';
 import { useAuth } from '../context/AuthContext';
 import { confirm } from '../components/SweetAlertNative';
-import { COLORS, ESTADO_CONFIG } from '../lib/constants';
+import { COLORS, ESTADO_CONFIG, WORKER_FLOW } from '../lib/constants';
 import Icon from '../components/Icon';
 import type { Actividad, EstadoActividad } from '../types';
 
@@ -25,13 +25,6 @@ const COLUMNS: { key: EstadoActividad; label: string; color: string }[] = [
   { key: 'COMPLETADA', label: ESTADO_CONFIG.COMPLETADA.label, color: ESTADO_CONFIG.COMPLETADA.color },
   { key: 'CANCELADA', label: ESTADO_CONFIG.CANCELADA.label, color: ESTADO_CONFIG.CANCELADA.color },
 ];
-
-const WORKER_FLOW: Record<EstadoActividad, EstadoActividad[]> = {
-  PENDIENTE: ['EN_PROCESO'],
-  EN_PROCESO: ['COMPLETADA'],
-  COMPLETADA: [],
-  CANCELADA: [],
-};
 
 const ESTADO_LABELS: Record<EstadoActividad, string> = {
   PENDIENTE: 'Pendiente',
@@ -49,6 +42,7 @@ export default function BoardScreen() {
   const [selectedActividad, setSelectedActividad] = useState<Actividad | null>(null);
   const [estadoError, setEstadoError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [motivo, setMotivo] = useState('');
 
   const isEncargado = user?.rol === 'ENCARGADO' || user?.rol === 'ADMINISTRADOR';
 
@@ -60,14 +54,15 @@ export default function BoardScreen() {
   const actividades = response?.data || [];
 
   const estadoMutation = useMutation({
-    mutationFn: ({ id, estado }: { id: number; estado: string }) =>
-      actividadesApi.updateEstado(id, estado),
+    mutationFn: ({ id, estado, motivo }: { id: number; estado: string; motivo?: string }) =>
+      actividadesApi.updateEstado(id, estado, motivo),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['actividades'] });
       queryClient.invalidateQueries({ queryKey: ['actividad', variables.id] });
       setShowEstadoModal(false);
       setSelectedActividad(null);
       setEstadoError(null);
+      setMotivo('');
     },
     onError: (error: any) => {
       const msg = error?.response?.data?.message || 'Error al cambiar estado';
@@ -82,7 +77,7 @@ export default function BoardScreen() {
   const getAvailableStates = (actividad: Actividad): EstadoActividad[] => {
     if (['COMPLETADA', 'CANCELADA'].includes(actividad.estado)) return [];
     if (user?.rol === 'TRABAJADOR') {
-      return WORKER_FLOW[actividad.estado];
+      return [...WORKER_FLOW[actividad.estado]];
     }
     return COLUMNS.filter((c) => c.key !== actividad.estado).map((c) => c.key);
   };
@@ -95,6 +90,11 @@ export default function BoardScreen() {
   const handleConfirmEstado = async (newEstado: EstadoActividad) => {
     if (!selectedActividad) return;
     setEstadoError(null);
+    const requiresMotivo = newEstado === 'CANCELADA' || newEstado === 'COMPLETADA';
+    if (requiresMotivo && !motivo.trim()) {
+      setEstadoError('El motivo es requerido para este cambio de estado');
+      return;
+    }
     const ok = await confirm({
       type: 'info',
       title: 'Cambiar Estado',
@@ -102,7 +102,7 @@ export default function BoardScreen() {
       confirmText: 'Cambiar',
     });
     if (ok) {
-      estadoMutation.mutate({ id: selectedActividad.id, estado: newEstado });
+      estadoMutation.mutate({ id: selectedActividad.id, estado: newEstado, motivo: motivo.trim() || undefined });
     }
   };
 
@@ -256,19 +256,32 @@ export default function BoardScreen() {
             )}
             {selectedActividad && getAvailableStates(selectedActividad).map((estado) => {
               const col = COLUMNS.find((c) => c.key === estado);
+              const requiresMotivo = estado === 'CANCELADA' || estado === 'COMPLETADA';
               return (
-                <TouchableOpacity
-                  key={estado}
-                  style={[styles.estadoOption, { borderLeftColor: col?.color, borderLeftWidth: 4 }]}
-                  onPress={() => handleConfirmEstado(estado)}
-                  disabled={estadoMutation.isPending}
-                >
-                  <View style={[styles.estadoDot, { backgroundColor: col?.color }]} />
-                  <Text style={styles.estadoOptionText}>{col?.label}</Text>
-                  {estadoMutation.isPending && <ActivityIndicator size="small" color={COLORS.primary} />}
-                </TouchableOpacity>
+                <View key={estado}>
+                  <TouchableOpacity
+                    style={[styles.estadoOption, { borderLeftColor: col?.color, borderLeftWidth: 4 }]}
+                    onPress={() => handleConfirmEstado(estado)}
+                    disabled={estadoMutation.isPending}
+                  >
+                    <View style={[styles.estadoDot, { backgroundColor: col?.color }]} />
+                    <Text style={styles.estadoOptionText}>{col?.label}</Text>
+                    {requiresMotivo && <Text style={{ fontSize: 10, color: COLORS.textMuted }}>*requiere motivo</Text>}
+                    {estadoMutation.isPending && <ActivityIndicator size="small" color={COLORS.primary} />}
+                  </TouchableOpacity>
+                </View>
               );
             })}
+            <View style={{ marginTop: 8 }}>
+              <TextInput
+                style={styles.motivoInput}
+                placeholder="Motivo (opcional, requerido para Cancelar/Completar)"
+                value={motivo}
+                onChangeText={setMotivo}
+                multiline
+                numberOfLines={2}
+              />
+            </View>
             {estadoError ? (
               <View style={{ backgroundColor: COLORS.errorLight, borderRadius: 8, padding: 12, marginTop: 8 }}>
                 <Text style={{ color: COLORS.error, fontSize: 13, fontWeight: '500' }}>
@@ -418,4 +431,14 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   estadoOptionText: { fontSize: 16, fontWeight: '500', color: COLORS.text, flex: 1 },
+  motivoInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+    padding: 10,
+    fontSize: 13,
+    backgroundColor: COLORS.background,
+    minHeight: 50,
+    textAlignVertical: 'top',
+  },
 });

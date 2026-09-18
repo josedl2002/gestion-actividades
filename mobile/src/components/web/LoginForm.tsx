@@ -4,6 +4,7 @@ import { COLORS, TYPOGRAPHY, SPACE, RADIUS, TRANSITION } from '../../lib/constan
 import { webForm } from '../../lib/webStyles';
 import { extractError } from '../../lib/errorHandler';
 import { useToast } from '../web/Toast';
+import Icon from '../Icon';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -14,8 +15,8 @@ export default function LoginForm() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState('');
-  const [passwordError, setPasswordError] = useState('');
   const [serverError, setServerError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState({ email: false, password: false });
 
   const validateEmail = (value: string) => {
@@ -24,26 +25,17 @@ export default function LoginForm() {
     return '';
   };
 
-  const validatePassword = (value: string) => {
-    if (!value) return 'La contraseña es obligatoria';
-    if (value.length < 6) return 'Mínimo 6 caracteres';
-    return '';
-  };
-
   const isFormValid =
     email.trim() !== '' &&
     password !== '' &&
-    EMAIL_REGEX.test(email) &&
-    password.length >= 6;
+    EMAIL_REGEX.test(email);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const eErr = validateEmail(email);
-    const pErr = validatePassword(password);
     setEmailError(eErr);
-    setPasswordError(pErr);
     setTouched({ email: true, password: true });
-    if (eErr || pErr) return;
+    if (eErr) return;
 
     setLoading(true);
     setServerError('');
@@ -93,19 +85,40 @@ export default function LoginForm() {
       <label style={{ fontSize: TYPOGRAPHY.base, fontWeight: 500, color: COLORS.textDark, marginBottom: SPACE[1] + 2, marginTop: SPACE[3] + 2, display: 'block' }}>
         Contraseña
       </label>
-      <input
-        type="password"
-        placeholder="Mínimo 6 caracteres"
-        value={password}
-        onChange={(e) => { setPassword(e.target.value); setServerError(''); }}
-        onBlur={() => { setTouched(t => ({ ...t, password: true })); setPasswordError(validatePassword(password)); }}
-        style={inputStyle(touched.password && !!passwordError)}
-        autoComplete="current-password"
-      />
-      {touched.password && passwordError && (
-        <div style={{ color: COLORS.error, fontSize: TYPOGRAPHY.sm, marginBottom: SPACE[2] }}>{passwordError}</div>
-      )}
-
+      <div style={{ position: 'relative' }}>
+        <input
+          type={showPassword ? 'text' : 'password'}
+          placeholder="Tu contraseña"
+          value={password}
+          onChange={(e) => { setPassword(e.target.value); setServerError(''); }}
+          style={{ ...inputStyle(false), paddingRight: 44 }}
+          autoComplete="current-password"
+        />
+        <button
+          type="button"
+          onClick={() => setShowPassword(!showPassword)}
+          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+          style={{
+            position: 'absolute',
+            right: 8,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            padding: 4,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon
+            name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+            size={18}
+            color={COLORS.textSecondary}
+          />
+        </button>
+      </div>
       {serverError && (
         <div style={{
           background: COLORS.errorLight, border: `1px solid ${COLORS.errorBorder}`,

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
+import Icon from '../components/Icon';
 import { COLORS } from '../lib/constants';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -22,19 +23,13 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState('');
-  const [passwordError, setPasswordError] = useState('');
   const [serverError, setServerError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState({ email: false, password: false });
 
   const validateEmail = (value: string) => {
     if (!value.trim()) return 'El email es obligatorio';
     if (!EMAIL_REGEX.test(value)) return 'Formato de email inválido';
-    return '';
-  };
-
-  const validatePassword = (value: string) => {
-    if (!value) return 'La contraseña es obligatoria';
-    if (value.length < 6) return 'Mínimo 6 caracteres';
     return '';
   };
 
@@ -47,29 +42,24 @@ export default function LoginScreen() {
   const handlePasswordChange = (value: string) => {
     setPassword(value);
     setServerError('');
-    if (touched.password) setPasswordError(validatePassword(value));
   };
 
   const handleBlur = (field: 'email' | 'password') => {
     setTouched((prev) => ({ ...prev, [field]: true }));
     if (field === 'email') setEmailError(validateEmail(email));
-    if (field === 'password') setPasswordError(validatePassword(password));
   };
 
   const isFormValid =
     email.trim() !== '' &&
     password !== '' &&
-    EMAIL_REGEX.test(email) &&
-    password.length >= 6;
+    EMAIL_REGEX.test(email);
 
   const handleLogin = async () => {
     const eErr = validateEmail(email);
-    const pErr = validatePassword(password);
     setEmailError(eErr);
-    setPasswordError(pErr);
     setTouched({ email: true, password: true });
 
-    if (eErr || pErr) return;
+    if (eErr) return;
 
     setLoading(true);
     setServerError('');
@@ -93,8 +83,8 @@ export default function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.card}>
-          <View style={{ alignItems: 'center', marginBottom: 16 }}>
-            <Logo size={70} />
+          <View style={{ alignItems: 'center', marginBottom: 0 }}>
+            <Logo size={100} />
           </View>
           <Text style={styles.title}>Gestión de Actividades</Text>
           <Text style={styles.subtitle}>Inicia sesión para continuar</Text>
@@ -117,19 +107,28 @@ export default function LoginScreen() {
           ) : null}
 
           <Text style={styles.label}>Contraseña</Text>
-          <TextInput
-            style={[styles.input, touched.password && passwordError ? styles.inputError : null]}
-            placeholder="Mínimo 6 caracteres"
-            placeholderTextColor={COLORS.textMuted}
-            value={password}
-            onChangeText={handlePasswordChange}
-            onBlur={() => handleBlur('password')}
-            secureTextEntry
-            editable={!loading}
-          />
-          {touched.password && passwordError ? (
-            <Text style={styles.errorText}>{passwordError}</Text>
-          ) : null}
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="Tu contraseña"
+              placeholderTextColor={COLORS.textMuted}
+              value={password}
+              onChangeText={handlePasswordChange}
+              secureTextEntry={!showPassword}
+              editable={!loading}
+            />
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setShowPassword(!showPassword)}
+              accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            >
+              <Icon
+                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                size={20}
+                color={COLORS.textSecondary}
+              />
+            </TouchableOpacity>
+          </View>
 
           {serverError ? (
             <View style={styles.serverErrorBox}>
@@ -167,7 +166,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 8,
   },
-  title: { fontSize: 26, fontWeight: 'bold', color: COLORS.primary, textAlign: 'center', marginBottom: 6 },
+  title: { fontSize: 26, fontWeight: 'bold', color: COLORS.primary, textAlign: 'center', marginTop: 0, marginBottom: 2 },
   subtitle: { fontSize: 15, color: COLORS.textSecondary, textAlign: 'center', marginBottom: 28 },
   label: { fontSize: 13, fontWeight: '600', color: COLORS.textDark, marginBottom: 6, marginTop: 4 },
   input: {
@@ -178,6 +177,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.text,
     backgroundColor: COLORS.background,
+  },
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+    backgroundColor: COLORS.background,
+  },
+  passwordInput: {
+    flex: 1,
+    padding: 13,
+    fontSize: 16,
+    color: COLORS.text,
+  },
+  eyeButton: {
+    padding: 13,
   },
   inputError: {
     borderColor: COLORS.error,

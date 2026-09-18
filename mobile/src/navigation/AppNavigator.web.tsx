@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useSweetAlert } from '../components/web/SweetAlert';
@@ -113,16 +113,21 @@ function MainLayout() {
     }
   };
 
-  const getScreenTitle = () => {
+  const getScreenTitleText = () => {
     if (modalScreen === 'CreateActivity') return 'Nueva Actividad';
     if (modalScreen === 'EditActivity') return 'Editar Actividad';
     switch (currentScreen) {
-      case 'Board': return 'Gestión de Actividades';
       case 'Users': return 'Administración de Usuarios';
       case 'ActivityDetail': return 'Detalle de Actividad';
       default: return 'Gestión de Actividades';
     }
   };
+
+  const headerTitle = getScreenTitleText();
+
+  useEffect(() => {
+    document.title = headerTitle;
+  }, [headerTitle]);
 
   const isModalOpen = !!modalScreen;
 
@@ -168,7 +173,7 @@ function MainLayout() {
             </button>
           )}
           <span style={{ fontSize: TYPOGRAPHY.lg, fontWeight: 600, color: COLORS.primary }}>
-            {getScreenTitle()}
+            {headerTitle}
           </span>
         </div>
         <div style={{
@@ -196,8 +201,9 @@ export default function AppNavigator() {
   if (isLoading) return <LoadingScreen />;
 
   if (!user) {
+    document.title = 'Gestión de Actividades';
     return (
-      <NavigationContainer>
+      <NavigationContainer documentTitle={{ enabled: false }}>
         <LoginScreen />
       </NavigationContainer>
     );

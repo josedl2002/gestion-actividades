@@ -92,7 +92,9 @@ export function useActividadDetail(id: number) {
           resultado: newResult.resultado,
           observacion: newResult.observacion || '',
           created_at: new Date().toISOString(),
-          registrado_por: { nombre: 'Tú', apellido: '' },
+          registrado_por: 0,
+          registrado_por_nombre: 'Tú',
+          fecha_resultado: new Date().toISOString(),
         };
         return { ...old, resultados: [...(old.resultados || []), tempResult] };
       });

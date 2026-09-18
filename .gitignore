@@ -64,3 +64,11 @@ mobile/*.orig.*
 
 # EAS
 mobile/eas.json
+
+# Docker
+.dockerignore
+**/.dockerignore
+docker-compose.yml
+**/Dockerfile.*
+nginx.conf
+.env.docker
