@@ -29,6 +29,18 @@
  * Un trabajador no necesita saber que cambió el estado de una actividad ajena.
  *
  * @see https://docs.nestjs.com/websockets/gateways
+ *
+ * NOTA Vercel/serverless:
+ * En producción (NODE_ENV=production) Socket.IO no puede mantenerse vivo
+ * en un entrypoint serverless. Todos los métodos públicos hacen no-op.
+ *
+ * TODO Supabase Realtime (reemplazo en serverless — sin implementar):
+ * - Crear un canal: supabase.channel('actividades')
+ * - Escuchar cambios de tablas o usar Broadcast para publicar:
+ *     activity:created | activity:updated | activity:stateChanged |
+ *     activity:deleted | result:changed | worker:changed | image:changed
+ * - El frontend suscribiría ese canal en lugar de socket.io-client,
+ *   manteniendo los mismos nombres de evento y payloads.
  */
 import {
   WebSocketGateway,
@@ -40,6 +52,15 @@ import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+
+/**
+ * true cuando el gateway debe permanecer inactivo:
+ * - producción (Vercel/serverless no soporta WS persistente)
+ * - o cuando Nest aún no ha adjuntado el servidor Socket.IO
+ */
+function isGatewayDisabled(): boolean {
+  return process.env.NODE_ENV === 'production';
+}
 
 /**
  * Extensión de Socket que incluye datos del usuario autenticado.
@@ -89,6 +110,10 @@ export class ActivitiesGateway implements OnGatewayConnection, OnGatewayDisconne
    * @param client - Socket del cliente que se conecta
    */
   handleConnection(client: AuthenticatedSocket) {
+    if (isGatewayDisabled() || !this.server) {
+      client.disconnect();
+      return;
+    }
     try {
       // El token puede venir en dos lugares:
       // - client.handshake.auth.token (preferido)
@@ -169,6 +194,7 @@ export class ActivitiesGateway implements OnGatewayConnection, OnGatewayDisconne
    * Se envía a todos porque la nueva actividad aparece en el tablero de todos.
    */
   activityCreated(activity: any) {
+    if (isGatewayDisabled() || !this.server) return;
     this.server.emit('activity:created', activity);
   }
 
@@ -177,6 +203,7 @@ export class ActivitiesGateway implements OnGatewayConnection, OnGatewayDisconne
    * Se envía a todos porque los cambios se reflejan en el tablero de todos.
    */
   activityUpdated(activity: any) {
+    if (isGatewayDisabled() || !this.server) return;
     this.server.emit('activity:updated', activity);
   }
 
@@ -190,6 +217,7 @@ export class ActivitiesGateway implements OnGatewayConnection, OnGatewayDisconne
    * @param data - Datos del cambio: activityId, nuevo estado, usuario que cambió, motivo
    */
   async activityStateChanged(data: { activityId: number; estado: string; usuario: string; motivo?: string }) {
+    if (isGatewayDisabled() || !this.server) return;
     // Buscar la actividad para saber quiénes son los involucrados
     const actividad = await this.prisma.actividades.findUnique({
       where: { id: BigInt(data.activityId) },
@@ -220,6 +248,7 @@ export class ActivitiesGateway implements OnGatewayConnection, OnGatewayDisconne
    * Se envía a todos porque la actividad desaparece del tablero de todos.
    */
   activityDeleted(activityId: number) {
+    if (isGatewayDisabled() || !this.server) return;
     this.server.emit('activity:deleted', { activityId });
   }
 
@@ -228,6 +257,7 @@ export class ActivitiesGateway implements OnGatewayConnection, OnGatewayDisconne
    * Solo al encargado + trabajadores asignados.
    */
   async resultChanged(data: { activityId: number; action: 'created' | 'updated' | 'deleted' }) {
+    if (isGatewayDisabled() || !this.server) return;
     const actividad = await this.prisma.actividades.findUnique({
       where: { id: BigInt(data.activityId) },
       include: {
@@ -255,6 +285,7 @@ export class ActivitiesGateway implements OnGatewayConnection, OnGatewayDisconne
    * Solo al encargado + trabajadores asignados.
    */
   async workerChanged(data: { activityId: number; action: 'assigned' | 'removed'; workerName: string }) {
+    if (isGatewayDisabled() || !this.server) return;
     const actividad = await this.prisma.actividades.findUnique({
       where: { id: BigInt(data.activityId) },
       include: {
@@ -282,6 +313,7 @@ export class ActivitiesGateway implements OnGatewayConnection, OnGatewayDisconne
    * Solo al encargado + trabajadores asignados.
    */
   async imageChanged(data: { activityId: number; action: 'uploaded' | 'deleted' }) {
+    if (isGatewayDisabled() || !this.server) return;
     const actividad = await this.prisma.actividades.findUnique({
       where: { id: BigInt(data.activityId) },
       include: {
