@@ -588,7 +588,7 @@ export default function ActivityDetailScreen({ route, onNavigate }: ActivityDeta
                   background: COLORS.surface, borderRadius: RADIUS.lg, overflow: 'hidden',
                   border: `1px solid ${COLORS.border}`,
                 }}>
-                  <img src={`${getBaseUrl()}${img.ruta}`} alt={img.descripcion || 'Evidencia'}
+                  <img src={img.ruta?.startsWith('http') ? img.ruta : `${getBaseUrl()}${img.ruta}`} alt={img.descripcion || 'Evidencia'}
                     style={{ width: '100%', height: 140, objectFit: 'cover' }} />
                   <div style={{ padding: SPACE[2] + 2 }}>
                     {isEditing ? (

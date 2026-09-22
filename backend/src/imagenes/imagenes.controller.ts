@@ -14,23 +14,13 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
+import { memoryStorage } from 'multer';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { ActividadInvolvedGuard } from '../common/guards/actividad-involved.guard';
 import { ImagenesService } from './imagenes.service';
 import { Request } from 'express';
-import { v4 as uuidv4 } from 'uuid';
-
-const MIME_TO_EXT: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/jpg': '.jpg',
-  'image/png': '.png',
-  'image/gif': '.gif',
-  'image/webp': '.webp',
-};
 
 @ApiTags('Imágenes')
 @ApiBearerAuth()
@@ -48,13 +38,9 @@ export class ImagenesController {
   @Post('actividades/:id/imagenes')
   @UseInterceptors(
     FileInterceptor('imagen', {
-      storage: diskStorage({
-        destination: './uploads',
-        filename: (_req, file, cb) => {
-          const ext = MIME_TO_EXT[file.mimetype] || extname(file.originalname);
-          cb(null, `${uuidv4()}${ext}`);
-        },
-      }),
+      // memoryStorage: el buffer se sube a Supabase Storage desde el service
+      // (diskStorage no sirve en serverless: el filesystem es efímero)
+      storage: memoryStorage(),
       fileFilter: (_req, file, cb) => {
         if (!file.mimetype.match(/\/(jpg|jpeg|png|gif|webp)$/)) {
           return cb(new BadRequestException('Solo se permiten archivos de imagen'), false);

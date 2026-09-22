@@ -404,7 +404,7 @@ export default function ActivityDetailScreen() {
           const isEditing = editingImgId === item.id;
           return (
           <View style={styles.imgCard}>
-            <Image source={{ uri: `${getBaseUrl()}${item.ruta}` }} style={styles.imgThumb} />
+            <Image source={{ uri: item.ruta?.startsWith('http') ? item.ruta : `${getBaseUrl()}${item.ruta}` }} style={styles.imgThumb} />
             {isEditing ? (
               <View style={{ marginTop: 4 }}>
                 <TextInput

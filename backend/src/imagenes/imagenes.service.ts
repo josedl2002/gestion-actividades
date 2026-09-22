@@ -1,11 +1,41 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { existsSync, unlinkSync } from 'fs';
-import { join } from 'path';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { extname } from 'path';
+import { v4 as uuidv4 } from 'uuid';
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+};
+
+/** Bucket de Supabase Storage para evidencias fotográficas. */
+const BUCKET = 'evidencias';
 
 @Injectable()
 export class ImagenesService {
+  private supabase: SupabaseClient | null = null;
+
   constructor(private prisma: PrismaService) {}
+
+  /**
+   * Cliente Supabase con init perezoso: el módulo no truena al arrancar
+   * si faltan las env vars, solo al subir/borrar imágenes.
+   */
+  private getStorage(): SupabaseClient {
+    if (!this.supabase) {
+      const url = process.env.SUPABASE_URL;
+      const key = process.env.SUPABASE_SERVICE_KEY;
+      if (!url || !key) {
+        throw new BadRequestException('SUPABASE_URL y SUPABASE_SERVICE_KEY no configuradas');
+      }
+      this.supabase = createClient(url, key);
+    }
+    return this.supabase;
+  }
 
   async findAll(actividadId: number) {
     const actividad = await this.prisma.actividades.findUnique({
@@ -36,31 +66,56 @@ export class ImagenesService {
       where: { id: BigInt(actividadId) },
     });
     if (!actividad) {
-      this.deleteFile(file.filename);
       throw new NotFoundException(`Actividad #${actividadId} no encontrada`);
     }
 
-    const imagen = await this.prisma.imagenes.create({
-      data: {
-        actividad_id: BigInt(actividadId),
-        nombre_archivo: file.filename,
-        ruta: `/uploads/${file.filename}`,
-        descripcion,
-        subido_por: BigInt(usuarioId),
-      },
-      include: {
-        usuarios: { select: { id: true, nombre: true, apellido: true } },
-      },
-    });
+    if (!file.buffer?.length) {
+      throw new BadRequestException('Se requiere un archivo de imagen');
+    }
 
-    return {
-      ...imagen,
-      id: Number(imagen.id),
-      actividad_id: Number(imagen.actividad_id),
-      subido_por: Number(imagen.subido_por),
-      subido_por_nombre: `${imagen.usuarios.nombre} ${imagen.usuarios.apellido}`,
-      usuarios: undefined,
-    };
+    const ext = MIME_TO_EXT[file.mimetype] || extname(file.originalname) || '.jpg';
+    const nombreArchivo = `${uuidv4()}${ext}`;
+
+    const { error: uploadError } = await this.getStorage().storage
+      .from(BUCKET)
+      .upload(nombreArchivo, file.buffer, {
+        contentType: file.mimetype,
+        upsert: false,
+      });
+    if (uploadError) {
+      throw new BadRequestException(`Error al subir la imagen: ${uploadError.message}`);
+    }
+
+    const { data: publicData } = this.getStorage().storage.from(BUCKET).getPublicUrl(nombreArchivo);
+    const ruta = publicData.publicUrl;
+
+    try {
+      const imagen = await this.prisma.imagenes.create({
+        data: {
+          actividad_id: BigInt(actividadId),
+          nombre_archivo: nombreArchivo,
+          ruta,
+          descripcion,
+          subido_por: BigInt(usuarioId),
+        },
+        include: {
+          usuarios: { select: { id: true, nombre: true, apellido: true } },
+        },
+      });
+
+      return {
+        ...imagen,
+        id: Number(imagen.id),
+        actividad_id: Number(imagen.actividad_id),
+        subido_por: Number(imagen.subido_por),
+        subido_por_nombre: `${imagen.usuarios.nombre} ${imagen.usuarios.apellido}`,
+        usuarios: undefined,
+      };
+    } catch (dbError) {
+      // Rollback: si falla el INSERT, eliminar el objeto subido
+      await this.getStorage().storage.from(BUCKET).remove([nombreArchivo]);
+      throw dbError;
+    }
   }
 
   async update(id: number, descripcion: string, usuarioId: number, rol: string) {
@@ -101,17 +156,8 @@ export class ImagenesService {
       throw new ForbiddenException('No tienes permiso para eliminar esta imagen');
     }
 
-    this.deleteFile(imagen.nombre_archivo);
+    await this.getStorage().storage.from(BUCKET).remove([imagen.nombre_archivo]);
     await this.prisma.imagenes.delete({ where: { id: BigInt(id) } });
     return { message: 'Imagen eliminada' };
-  }
-
-  private deleteFile(filename: string) {
-    const filePath = join(process.cwd(), 'uploads', filename);
-    if (existsSync(filePath)) {
-      try {
-        unlinkSync(filePath);
-      } catch {}
-    }
   }
 }
