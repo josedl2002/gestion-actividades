@@ -24,7 +24,8 @@ export function useSocket() {
   useEffect(() => {
     if (!token) return;
 
-    connectSocket();
+    // Fallback silencioso: si WS falla (serverless), la app sigue con React Query
+    void connectSocket().catch(() => {});
 
     const handleActivityCreated = (data: any) => {
       queryClient.setQueryData(['actividades'], (old: any) => {

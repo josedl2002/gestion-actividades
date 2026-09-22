@@ -4,27 +4,40 @@ import { API_URL } from '../config/api';
 
 let socket: Socket | null = null;
 
-export async function getSocket(): Promise<Socket> {
-  if (!socket) {
-    const token = await storage.getItem('token');
-    socket = io(API_URL, {
-      autoConnect: false,
-      reconnection: true,
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1000,
-      auth: { token },
-    });
+export async function getSocket(): Promise<Socket | null> {
+  try {
+    if (!socket) {
+      const token = await storage.getItem('token');
+      socket = io(API_URL, {
+        autoConnect: false,
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 1000,
+        timeout: 5000,
+        auth: { token },
+      });
+      // Fallback silencioso: el backend puede no exponer WS en serverless
+      socket.on('connect_error', () => {
+        /* sin log ni toast: la app sigue con React Query */
+      });
+    }
+    return socket;
+  } catch {
+    return null;
   }
-  return socket;
 }
 
 export async function connectSocket(): Promise<void> {
-  const token = await storage.getItem('token');
-  if (!token) return;
+  try {
+    const token = await storage.getItem('token');
+    if (!token) return;
 
-  const s = await getSocket();
-  if (!s.connected) {
-    s.connect();
+    const s = await getSocket();
+    if (s && !s.connected) {
+      s.connect();
+    }
+  } catch {
+    // WS no disponible: no romper la app
   }
 }
 
@@ -76,41 +89,62 @@ export interface ImageChangedEvent {
   action: 'uploaded' | 'deleted';
 }
 
-// Socket event listeners
-export async function onActivityCreated(callback: (data: ActivityCreatedEvent) => void): Promise<void> {
-  (await getSocket()).on('activity:created', callback);
+async function on(
+  event: string,
+  callback: (data: any) => void,
+): Promise<void> {
+  const s = await getSocket();
+  if (s) s.on(event, callback);
 }
 
-export async function onActivityUpdated(callback: (data: ActivityUpdatedEvent) => void): Promise<void> {
-  (await getSocket()).on('activity:updated', callback);
+export async function onActivityCreated(
+  callback: (data: ActivityCreatedEvent) => void,
+): Promise<void> {
+  await on('activity:created', callback);
 }
 
-export async function onActivityStateChanged(callback: (data: ActivityStateChangedEvent) => void): Promise<void> {
-  (await getSocket()).on('activity:stateChanged', callback);
+export async function onActivityUpdated(
+  callback: (data: ActivityUpdatedEvent) => void,
+): Promise<void> {
+  await on('activity:updated', callback);
 }
 
-export async function onActivityDeleted(callback: (data: ActivityDeletedEvent) => void): Promise<void> {
-  (await getSocket()).on('activity:deleted', callback);
+export async function onActivityStateChanged(
+  callback: (data: ActivityStateChangedEvent) => void,
+): Promise<void> {
+  await on('activity:stateChanged', callback);
 }
 
-export async function onResultChanged(callback: (data: ResultChangedEvent) => void): Promise<void> {
-  (await getSocket()).on('result:changed', callback);
+export async function onActivityDeleted(
+  callback: (data: ActivityDeletedEvent) => void,
+): Promise<void> {
+  await on('activity:deleted', callback);
 }
 
-export async function onWorkerChanged(callback: (data: WorkerChangedEvent) => void): Promise<void> {
-  (await getSocket()).on('worker:changed', callback);
+export async function onResultChanged(
+  callback: (data: ResultChangedEvent) => void,
+): Promise<void> {
+  await on('result:changed', callback);
 }
 
-export async function onImageChanged(callback: (data: ImageChangedEvent) => void): Promise<void> {
-  (await getSocket()).on('image:changed', callback);
+export async function onWorkerChanged(
+  callback: (data: WorkerChangedEvent) => void,
+): Promise<void> {
+  await on('worker:changed', callback);
 }
 
-// Remove all listeners
+export async function onImageChanged(
+  callback: (data: ImageChangedEvent) => void,
+): Promise<void> {
+  await on('image:changed', callback);
+}
+
 export async function removeAllListeners(): Promise<void> {
-  (await getSocket()).removeAllListeners();
+  const s = await getSocket();
+  if (s) s.removeAllListeners();
 }
 
-// Remove specific listener
 export async function removeListener(event: string): Promise<void> {
-  (await getSocket()).removeListener(event);
+  const s = await getSocket();
+  if (s) s.removeListener(event);
 }
